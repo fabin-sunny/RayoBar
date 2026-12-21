@@ -1,1 +1,10 @@
-//! Reserved for RayoBar's ui implementation. Keep dependencies out of the build until then.
+//! The same view and navigation state serve a desktop window and a compositor overlay.
+mod app;
+mod keymap;
+#[path = "views/launcher.rs"]
+mod launcher;
+mod message;
+pub use app::{Bar, Effect};
+pub use keymap::subscription;
+pub use launcher::{style, view};
+pub use message::Message;

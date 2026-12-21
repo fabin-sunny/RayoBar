@@ -14,3 +14,18 @@ The binary is named `rayobar`. No setup or API key is needed. See the
 [configuration guide](docs/CONFIG.md), [architecture](docs/ARCHITECTURE.md),
 [design decisions](docs/DECISIONS.md) and [study notes](docs/LEARNING.md).
 Licensed under MIT or Apache-2.0 at your choice.
+
+## Run the resident
+
+```sh
+cargo run
+# From a second terminal
+cargo run -- toggle
+cargo run -- show --mode sys
+cargo run -- quit
+```
+
+Use Ctrl+Space on Linux or Alt+Space on Windows. Escape hides the bar.
+Tab and Shift+Tab cycle modes. Ctrl+1 through Ctrl+4 and Ctrl+M select modes.
+The first window milestone provides navigation and input. See
+[desktop setup](docs/PLATFORMS.md) for portal permissions and fallbacks.

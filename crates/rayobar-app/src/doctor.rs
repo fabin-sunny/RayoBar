@@ -1,20 +1,34 @@
-//! Diagnostics must never contact providers or dump the configuration and its private paths.
+//! Report the selected backend without trying to grab another copy of the user's hotkey.
 use rayobar_core::{config::Config, paths::Paths};
+use rayobar_platform::window::Session;
 
-pub fn print(paths: &Paths, config: Option<&Config>) {
+pub fn print(paths: &Paths, c: &Config, session: Session) {
     println!(
-        "RayoBar {} on {}",
+        "RayoBar {} on {} ({session:?})",
         env!("CARGO_PKG_VERSION"),
         std::env::consts::OS
     );
-    println!("Config file: {}", paths.config.display());
-    if let Some(c) = config {
-        println!(
-            "Config valid\nHotkey: {}\nRenderer: {:?}\nWeb providers: {:?}",
-            c.general.hotkey, c.general.renderer, c.web.providers
-        );
-    } else {
-        println!("Config invalid");
-    }
-    println!("Window, index, GPU and LLM probes unavailable in this build");
+    println!("Config valid: {}", paths.config.display());
+    println!("Hotkey: {} via {}", c.general.hotkey, session.hotkey());
+    println!(
+        "Window: {}",
+        if session.overlay() {
+            "layer-shell overlay"
+        } else {
+            "winit toplevel"
+        }
+    );
+    println!(
+        "Renderer: {:?} (compiled: {})",
+        c.general.renderer,
+        if cfg!(feature = "gpu") {
+            "wgpu, tiny-skia"
+        } else {
+            "tiny-skia"
+        }
+    );
+    println!(
+        "Web providers: {:?}\nIndex: unavailable\nGPU sensors: unavailable\nLLM: not probed",
+        c.web.providers
+    );
 }

@@ -9,3 +9,13 @@
 5. Serde enums express finite choices and reject typos before startup.
 6. The question mark operator propagates errors. The binary adds the path for context.
 7. Unit tests parse strings to avoid modifying a developer's real configuration.
+
+## P1
+
+1. A socket bind is an atomic election. Two simultaneous launches cannot both own the endpoint.
+2. Reserving capacity before acknowledging a request bounds work and avoids accepting a request after receiver shutdown.
+3. The Tokio runtime moves into an I/O thread. Its tasks wake only when work arrives.
+4. An iced task unfolds the receiver into a stream of typed messages.
+5. Pure update logic decides which effect to request. Each runner translates effects to platform actions.
+6. The native registration guard stays in main until the event loop exits. Dropping it would unregister the shortcut.
+7. Cargo features remove optional dependencies at compile time. The registry probe makes the final choice at runtime.

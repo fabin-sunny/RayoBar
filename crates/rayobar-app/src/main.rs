@@ -1,22 +1,105 @@
-//! Keep startup validation ahead of the event loop, so even a broken config can be diagnosed.
+//! IPC clients use the resident's settings. A broken config edit must never prevent quitting.
+mod cli;
 mod doctor;
+#[cfg(all(target_os = "linux", feature = "wayland-layershell"))]
+mod runner_layershell;
+mod runner_winit;
+mod runtime;
+
 use anyhow::{Context, Result, bail};
-use rayobar_core::{config::Config, paths::Paths};
+use cli::Action;
+use rayobar_core::{
+    config::{Config, Renderer},
+    events::Intent,
+    paths::Paths,
+};
+use rayobar_platform::{hotkey::HotKey, ipc, single_instance, window::Session};
 
 fn main() -> Result<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
-    let args: Vec<_> = args.iter().map(String::as_str).collect();
+    let action = cli::parse(&args.iter().map(String::as_str).collect::<Vec<_>>())?;
+    if action == Action::Help {
+        println!("{}", cli::HELP);
+        return Ok(());
+    }
     let paths = Paths::discover()?;
-    let config = Config::load(&paths.config);
-    if args == ["doctor"] {
-        doctor::print(&paths, config.as_ref().ok());
+    let name = single_instance::endpoint(&paths.data);
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    if let Action::Send(intent) = action {
+        return rt
+            .block_on(ipc::send(&name, intent))
+            .context("cannot reach RayoBar, start rayobar first");
     }
-    let _config = config.with_context(|| paths.config.display().to_string())?;
-    match args.as_slice() {
-        ["doctor"] => (),
-        ["config", "check"] => println!("Valid configuration ({})", paths.config.display()),
-        [] | ["--help" | "-h"] => println!("RayoBar\n  rayobar doctor\n  rayobar config check"),
-        _ => bail!("unknown arguments, try rayobar --help"),
+    let config = Config::load(&paths.config).with_context(|| paths.config.display().to_string())?;
+    let key: HotKey = config
+        .general
+        .hotkey
+        .parse()
+        .context("invalid general.hotkey")?;
+    let session = Session::detect();
+    let show = match action {
+        Action::Check => {
+            println!("Valid configuration ({})", paths.config.display());
+            return Ok(());
+        }
+        Action::Doctor => {
+            doctor::print(&paths, &config, session);
+            return Ok(());
+        }
+        Action::Start(show) => show,
+        _ => bail!("invalid startup action"),
+    };
+    let listener = match rt.block_on(async { single_instance::bind(&name) }) {
+        Ok(listener) => listener,
+        Err(error) => {
+            if rt.block_on(ipc::send(&name, Intent::Show(None))).is_ok() {
+                return Ok(());
+            }
+            return Err(error).context("cannot claim RayoBar IPC endpoint");
+        }
+    };
+    if session == Session::Headless {
+        bail!("no graphical session, check DISPLAY or WAYLAND_DISPLAY");
     }
-    Ok(())
+    if config.general.renderer == Renderer::Gpu && !cfg!(feature = "gpu") {
+        bail!("GPU renderer requires --features gpu");
+    }
+    let _logs =
+        rayobar_core::logging::init(&paths.data.join("logs")).map_err(anyhow::Error::from_boxed)?;
+    let (tx, rx) = tokio::sync::mpsc::channel(32);
+    if show {
+        tx.try_send(Intent::Show(None))?;
+    }
+    let _registration = match session {
+        Session::Windows | Session::X11 => rayobar_platform::hotkey::register(key, tx.clone())
+            .map_err(|_| runtime::shortcut_unavailable())
+            .ok(),
+        Session::Wayland => {
+            #[cfg(target_os = "linux")]
+            {
+                let events = tx.clone();
+                rt.spawn(async move {
+                    let _ = rayobar_platform::hotkey::portal_backend::listen(key, events).await;
+                    runtime::shortcut_unavailable();
+                });
+            }
+            None
+        }
+        Session::Headless => None,
+    };
+    std::thread::Builder::new()
+        .name("rayobar-io".into())
+        .spawn(move || {
+            if rt.block_on(ipc::serve(listener, tx)).is_err() {
+                tracing::error!("IPC listener stopped");
+            }
+        })?;
+    let boot = runtime::Boot::new(config, rx);
+    #[cfg(all(target_os = "linux", feature = "wayland-layershell"))]
+    if session.overlay() {
+        return runner_layershell::run(boot);
+    }
+    runner_winit::run(boot, session == Session::Wayland)
 }

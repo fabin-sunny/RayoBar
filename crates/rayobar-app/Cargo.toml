@@ -16,3 +16,15 @@ path = "src/main.rs"
 [dependencies]
 rayobar-core.workspace = true
 anyhow.workspace = true
+iced.workspace = true
+rayobar-platform.workspace = true
+rayobar-ui.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[features]
+gpu = ["iced/wgpu"]
+wayland-layershell = ["dep:iced_layershell", "rayobar-platform/wayland-layershell"]
+
+[target.'cfg(target_os = "linux")'.dependencies]
+iced_layershell = { version = "0.19", optional = true }

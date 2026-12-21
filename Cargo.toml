@@ -10,6 +10,11 @@ rust-version = "1.89"
 license = "MIT OR Apache-2.0"
 
 [workspace.dependencies]
+iced = { version = "0.14", default-features = false, features = ["tiny-skia", "x11", "wayland", "tokio", "basic-shaping", "linux-theme-detection", "crisp"] }
+tokio = { version = "1", features = ["rt", "sync", "time", "io-util", "net"] }
+tracing = "0.1"
+rayobar-platform = { version = "0.1.0", path = "crates/rayobar-platform" }
+rayobar-ui = { version = "0.1.0", path = "crates/rayobar-ui" }
 anyhow = "1"
 directories = "6"
 serde = { version = "1", features = ["derive"] }
