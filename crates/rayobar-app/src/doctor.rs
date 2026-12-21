@@ -36,8 +36,18 @@ pub fn print(paths: &Paths, c: &Config, session: Session) {
         "Index: sorted filenames, {bytes} bytes, {} root(s)",
         c.search.roots.len()
     );
+    let adapters = rayobar_metrics::gpu::Devices::default().sample();
     println!(
-        "Web providers: {:?}\nGPU sensors: unavailable\nLLM: not probed",
-        c.web.providers
+        "GPU sensors: {}",
+        if adapters.is_empty() {
+            "n/a".into()
+        } else {
+            adapters
+                .iter()
+                .map(|g| g.name.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        }
     );
+    println!("Web providers: {:?}\nLLM: not probed", c.web.providers);
 }

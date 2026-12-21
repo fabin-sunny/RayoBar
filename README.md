@@ -34,3 +34,8 @@ Type part of an app, folder, filename or path. Use ↑/↓ to select a match,
 Enter to open, Ctrl+Enter to reveal, Ctrl+Shift+C to copy the path, and
 Shift+Enter to open a terminal in the folder. Files under your home directory
 are indexed by default. Change `search.roots` before first launch to limit this.
+
+Open `/sys` or press Ctrl+M for live metrics. Use ↑/↓ to switch panels.
+Click a process column header to sort. A rate needs two readings. Missing
+sensors and per-process network usage display as `n/a`. Build with
+`--features nvidia` to try NVML where the driver is installed.

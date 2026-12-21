@@ -6,7 +6,7 @@ default-members = ["crates/rayobar-app"]
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.89"
+rust-version = "1.95"
 license = "MIT OR Apache-2.0"
 
 [workspace.dependencies]
@@ -22,6 +22,7 @@ thiserror = "2"
 toml = "1"
 rayobar-core = { version = "0.1.0", path = "crates/rayobar-core" }
 rayobar-search = { version = "0.1.0", path = "crates/rayobar-search" }
+rayobar-metrics = { version = "0.1.0", path = "crates/rayobar-metrics" }
 rayobar-exec = { version = "0.1.0", path = "crates/rayobar-exec" }
 tempfile = "3"
 serde_json = "1"

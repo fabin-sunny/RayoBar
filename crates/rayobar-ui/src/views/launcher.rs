@@ -45,7 +45,11 @@ pub fn view(bar: &Bar) -> Element<'_, Message> {
         .align_y(iced::Center);
     container(column![
         container(line).height(72).center_y(72),
-        crate::results::view(bar)
+        if bar.metrics() {
+            crate::metrics::view(bar)
+        } else {
+            crate::results::view(bar)
+        }
     ])
     .center_y(Fill)
     .width(Fill)

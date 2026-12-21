@@ -25,3 +25,10 @@
 - tempfile atomically replaces snapshots and usage data. crc32fast detects accidental corruption, not malicious edits. RYB1 stores UTF-8 paths, a scope identifier and a checksum. Rebuild from the filesystem on unknown formats or changed scope. Skip non-UTF-8 paths rather than opening a lossy substitute.
 - ignore runs two walkers. notify subscribes per directory to skip excluded trees. Compact changes after three quiet seconds. libc sets Linux nice and idle I/O priority. Use idle thread priority on Windows because an idle process class would also deprioritize the UI.
 - freedesktop-desktop-entry decodes localized manifests without gettext. The windows crate enumerates current-user WinRT packages. opener handles default open and reveal. Fixed desktop actions live in rayobar-exec and pass separate arguments. serde_json stores bounded-age local usage history.
+
+## P3
+
+- sysinfo 0.40.5 raises the workspace floor to Rust 1.95. Its selective refresh API keeps process command lines and environments out of snapshots. Run it without multithread after the memory comparison in PERFORMANCE.md.
+- Use sysinfo's PDH GPU Engine counters on Windows and query GPU Adapter Memory separately for system-wide dedicated usage. Multiple adapters show one aggregate memory row. Linux reads DRM sysfs and hwmon. Optional nvml-wrapper supports NVIDIA via dynamic loading.
+- Use native power supply and SystemPowerStatus APIs for charge. Avoid a second system-information library. Per-process network rates are unavailable through sysinfo. Display n/a without attributing interface totals to individual programs.
+- The visible overview retains 60 sample slots. Switching panels resets deltas and avoids graphing time spent away. Process CPU uses sysinfo's per-core convention, so a multi-threaded process can exceed 100%.

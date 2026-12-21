@@ -15,3 +15,8 @@ read-only snapshot plus pending changes. The query worker searches applications
 and filename prefixes first, then searches every path. A new keystroke
 invalidates the previous scan. Results carry their original query so the
 view can reject stale messages. An action always targets a selected row.
+
+The metrics worker creates Live on the first visible panel. It retains the
+system object while hidden, sleeping on its receiver. Only the visible panel
+is refreshed. An overview includes the top CPU processes, aggregate metrics
+and a rolling minute of readings. No process mutation API is exposed here.

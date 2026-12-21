@@ -8,3 +8,13 @@ publish = false
 
 [lints]
 workspace = true
+
+[features]
+nvidia = ["dep:nvml-wrapper"]
+parallel = ["sysinfo/multithread"]
+
+[dependencies]
+rayobar-platform.workspace = true
+sysinfo = { version = "0.40.5", default-features = false, features = ["system", "disk", "component", "network", "gpu"] }
+nvml-wrapper = { version = "0.13", optional = true }
+serde.workspace = true

@@ -1,6 +1,7 @@
 //! Move the single consumer into an iced stream once. The UI sleeps when no intents arrive.
 use iced::{Task, futures::stream, widget::operation};
 use rayobar_core::{config::Config, events::Intent};
+use rayobar_metrics::Monitor;
 use rayobar_search::{Engine, Hit, Kind, Update};
 use rayobar_ui::{Action, Bar, Message};
 use std::cell::RefCell;
@@ -10,6 +11,8 @@ use tokio::sync::mpsc::Receiver;
 pub struct Boot {
     config: Config,
     engine: Arc<Engine>,
+    monitor: Monitor,
+    metrics: RefCell<Option<Receiver<Message>>>,
     updates: RefCell<Option<Receiver<Update>>>,
     rx: RefCell<Option<Receiver<Intent>>>,
 }
@@ -24,7 +27,13 @@ impl Boot {
         let engine = Engine::start(&config.search, paths, move |update| {
             let _ = tx.blocking_send(update);
         })?;
+        let (events, metrics) = tokio::sync::mpsc::channel(2);
+        let monitor = Monitor::start(move |panel, sample| {
+            let _ = events.try_send(Message::Metrics(panel, sample));
+        })?;
         Ok(Self {
+            monitor,
+            metrics: RefCell::new(Some(metrics)),
             engine: Arc::new(engine),
             updates: RefCell::new(Some(updates)),
             config,
@@ -51,7 +60,13 @@ impl Boot {
                 Message::Search,
             )
         });
-        (bar, Task::batch([task, search]))
+        bar.monitor = Some(self.monitor.clone());
+        let metrics = self.metrics.take().map_or_else(Task::none, |rx| {
+            Task::stream(stream::unfold(rx, |mut rx| async move {
+                rx.recv().await.map(|value| (value, rx))
+            }))
+        });
+        (bar, Task::batch([task, search, metrics]))
     }
 }
 

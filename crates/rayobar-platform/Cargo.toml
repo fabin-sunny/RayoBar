@@ -38,6 +38,6 @@ name = "ipc_e2e"
 path = "../../tests/integration/ipc_e2e.rs"
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.101", features = ["Win32_UI_WindowsAndMessaging","Win32_Graphics_Gdi","Win32_System_Threading","Win32_Storage_FileSystem"] }
+windows-sys = { version = "0.101", features = ["Win32_UI_WindowsAndMessaging","Win32_Graphics_Gdi","Win32_System_Threading","Win32_System_Performance","Win32_System_Power","Win32_Storage_FileSystem"] }
 ignore.workspace = true
 windows = { version = "0.101", features = ["Management_Deployment","Foundation_Collections","ApplicationModel_Core","ApplicationModel","Win32_System_WinRT"] }

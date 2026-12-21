@@ -7,7 +7,14 @@ use rayobar_core::{
 use rayobar_search::{Engine, Hit, Update};
 use std::sync::Arc;
 
+use rayobar_metrics::{Monitor, Panel, Snapshot, history::History};
+
 pub struct Bar {
+    pub monitor: Option<Monitor>,
+    pub panel: Panel,
+    pub snapshot: Option<Arc<Snapshot>>,
+    pub history: History,
+    pub sort: usize,
     pub search: Option<Arc<Engine>>,
     pub hits: Vec<Hit>,
     pub selected: usize,
@@ -33,6 +40,11 @@ impl Bar {
     pub fn new(options: &General) -> Self {
         Self {
             query: String::new(),
+            monitor: None,
+            panel: Panel::Overview,
+            snapshot: None,
+            history: History::default(),
+            sort: 0,
             search: None,
             hits: Vec::new(),
             selected: 0,
@@ -49,6 +61,9 @@ impl Bar {
     }
 
     pub fn height(&self) -> f32 {
+        if self.metrics() {
+            return 510.;
+        }
         72. + if self.hits.is_empty() {
             if self.status.is_some() || self.hint {
                 38.
@@ -77,8 +92,48 @@ impl Bar {
         }
     }
 
+    pub fn metrics(&self) -> bool {
+        self.visible && Mode::detect(&self.query) == Mode::Metrics
+    }
     pub fn update(&mut self, message: Message) -> Effect {
+        let before = self.metrics().then_some(self.panel);
+        let effect = self.transition(message);
+        let after = self.metrics().then_some(self.panel);
+        if before != after {
+            self.snapshot = None;
+            self.history = History::default();
+            if let Some(m) = &self.monitor {
+                m.display(after);
+            }
+        }
+        effect
+    }
+    fn transition(&mut self, message: Message) -> Effect {
         match message {
+            Message::Panel(panel) => {
+                self.panel = panel;
+                Effect::None
+            }
+            Message::Sort(i) => {
+                self.sort = i;
+                Effect::None
+            }
+            Message::Move(next) if self.metrics() => {
+                let tabs = &crate::metrics::TABS;
+                let index = tabs
+                    .iter()
+                    .position(|(p, _)| *p == self.panel)
+                    .unwrap_or_default();
+                self.panel = tabs[(index + if next { 1 } else { tabs.len() - 1 }) % tabs.len()].0;
+                Effect::None
+            }
+            Message::Metrics(panel, sample) if self.metrics() && self.panel == panel => {
+                if panel == Panel::Overview {
+                    self.history.push(&sample);
+                }
+                self.snapshot = Some(sample);
+                Effect::None
+            }
             Message::Search(Update::Results {
                 query,
                 hits,
@@ -114,7 +169,7 @@ impl Bar {
             }
             Message::Choose(i) if i < self.hits.len() => {
                 self.selected = i;
-                self.update(Message::Activate(Action::Open))
+                self.transition(Message::Activate(Action::Open))
             }
             Message::Activate(action) if self.visible => self
                 .hits
@@ -125,7 +180,7 @@ impl Bar {
                 if let Some(search) = &self.search {
                     search.opened(path);
                 }
-                self.update(Message::Hide)
+                self.transition(Message::Hide)
             }
             Message::Opened(Err(e)) => {
                 self.status = Some(e);
@@ -133,7 +188,7 @@ impl Bar {
                 Effect::None
             }
             Message::Remote(Intent::Quit) => Effect::Quit,
-            Message::Remote(Intent::Toggle) if self.visible => self.update(Message::Hide),
+            Message::Remote(Intent::Toggle) if self.visible => self.transition(Message::Hide),
             Message::Remote(intent) => {
                 if let Intent::Show(Some(mode)) = intent {
                     self.input(mode.prefix().into());
@@ -162,7 +217,7 @@ impl Bar {
                     .position(|m| *m == Mode::detect(&self.query))
                     .unwrap_or_default();
                 let offset = if reverse { modes.len() - 1 } else { 1 };
-                self.update(Message::Remote(Intent::Show(Some(
+                self.transition(Message::Remote(Intent::Show(Some(
                     modes[(i + offset) % modes.len()],
                 ))))
             }

@@ -16,6 +16,7 @@ path = "src/main.rs"
 [dependencies]
 rayobar-core.workspace = true
 rayobar-search.workspace = true
+rayobar-metrics.workspace = true
 rayobar-exec.workspace = true
 anyhow.workspace = true
 iced.workspace = true
@@ -26,6 +27,8 @@ tracing.workspace = true
 
 [features]
 gpu = ["iced/wgpu"]
+nvidia = ["rayobar-metrics/nvidia"]
+metrics-parallel = ["rayobar-metrics/parallel"]
 wayland-layershell = ["dep:iced_layershell", "rayobar-platform/wayland-layershell"]
 
 [target.'cfg(target_os = "linux")'.dependencies]

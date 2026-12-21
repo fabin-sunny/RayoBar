@@ -4,6 +4,7 @@ pub mod files;
 #[cfg(feature = "desktop")]
 pub mod hotkey;
 pub mod ipc;
+pub mod sensors;
 pub mod single_instance;
 #[cfg(feature = "desktop")]
 pub mod window;

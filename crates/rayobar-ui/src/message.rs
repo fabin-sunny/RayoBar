@@ -2,6 +2,12 @@
 use rayobar_core::events::Intent;
 #[derive(Debug, Clone)]
 pub enum Message {
+    Metrics(
+        rayobar_metrics::Panel,
+        std::sync::Arc<rayobar_metrics::Snapshot>,
+    ),
+    Panel(rayobar_metrics::Panel),
+    Sort(usize),
     Search(rayobar_search::Update),
     Move(bool),
     Choose(usize),

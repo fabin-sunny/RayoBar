@@ -29,3 +29,13 @@
 5. A revision counter lets new input interrupt old fuzzy scans without blocking the event loop.
 6. Criterion compares candidate retrieval separately from ranking, which also scores path matches.
 7. A real temporary directory tests OS delivery and corruption recovery without touching personal files.
+
+## P3
+
+1. One worker owns System and its process cache. Nothing in the view locks live OS state.
+2. A blocking receive sleeps indefinitely when hidden. A timed receive drives visible sampling.
+3. The Source trait allows a fake to test elapsed time without reading real process data.
+4. Option separates missing readings from true zeroes. The first rate sample needs a baseline.
+5. Arc shares a snapshot with iced. The history stores five scalar values per tick.
+6. Canvas draws each sparkline from a bounded deque, leaving gaps for missing samples.
+7. Windows PDH handles are released by a Drop guard even when a counter read fails.

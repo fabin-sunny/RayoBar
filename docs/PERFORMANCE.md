@@ -29,3 +29,11 @@ The sorted baseline wins this selective prefix workload. The trigram variant
 uses the rarest posting then verifies full prefixes. A fuzzy query without a
 prefix hit can still wait for a full scan, well above the 16 ms goal. These
 in-process samples exclude application discovery, IPC, scheduling and painting.
+
+## P3 sampler
+
+Two fresh debug probe processes on the same host created one Live source and
+sampled Panel::Overview five times, sleeping one second after each sample. The
+first sample initialized deltas. Reading VmRSS from /proc/self/status after the
+fifth sleep gave 3,476 KiB with sysinfo multithread disabled and 4,980 KiB
+enabled. One run each, sampler only. Default to single-threaded refresh.

@@ -8,5 +8,9 @@ pub use app::{Bar, Effect};
 pub use keymap::subscription;
 pub use launcher::{style, view};
 pub use message::{Action, Message};
+#[path = "views/metrics.rs"]
+mod metrics;
 #[path = "views/results.rs"]
 mod results;
+#[path = "widgets/sparkline.rs"]
+mod sparkline;
