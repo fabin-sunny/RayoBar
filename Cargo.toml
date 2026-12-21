@@ -15,7 +15,7 @@ directories = "6"
 serde = { version = "1", features = ["derive"] }
 thiserror = "2"
 toml = "1"
-rayobar-core = { path = "crates/rayobar-core" }
+rayobar-core = { version = "0.1.0", path = "crates/rayobar-core" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
