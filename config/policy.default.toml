@@ -1,0 +1,4 @@
+# Rules can restrict a proposal. Even an allowed proposal needs UI approval.
+deny = ["privileged"]
+ask = ["read_only", "modifies", "destructive"]
+allow = []

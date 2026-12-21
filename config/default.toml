@@ -1,0 +1,63 @@
+[general]
+# "auto" selects Alt+Space on Windows and Ctrl+Space on Linux.
+hotkey = "auto"
+# Start a hidden resident process on sign-in.
+start_on_login = false
+# Follow the OS, or choose "dark" or "light".
+theme = "system"
+# Dismiss the bar when another window takes focus.
+hide_on_blur = true
+# "auto", "cpu" (tiny-skia), or "gpu" (wgpu build).
+renderer = "auto"
+# Minutes hidden before dropping caches. Zero keeps resources warm.
+idle_trim_minutes = 0
+
+[search]
+# A leading ~ represents your home directory.
+roots = ["~"]
+# Directory names or absolute paths to skip during indexing.
+excludes = [".git", "node_modules", "target", "__pycache__", "/proc", "/sys", "/dev", 'Windows\WinSxS', ".cache", "Cache", "Caches"]
+# Include hidden entries only by explicit choice.
+include_hidden = false
+# Content indexing is off until folders are listed.
+content_search_folders = []
+# The elevated Windows helper is opt-in.
+windows_fast_index = false
+
+[metrics]
+# Background notifications are disabled by default.
+alerts = false
+# Percent full, percent used, and degrees Celsius.
+thresholds = { disk = 90, memory = 90, cpu_temp = 90 }
+
+[ai]
+# "none" or "openai_compatible". Never put an API key here.
+provider = "none"
+# Root of a chat-completions server, without credentials.
+base_url = "http://localhost:11434/v1"
+# A model name is required when enabling a provider.
+model = ""
+# "local_only", "ask_each_time", or "cloud_allowed".
+privacy_mode = "local_only"
+# Hard ceiling of five proposals per minute.
+max_proposals_per_minute = 5
+# Disable command proposals independently of other AI features.
+commands_enabled = false
+# Block even local network requests.
+offline = false
+
+[web]
+# Ordered failover list. Empty disables all web requests.
+providers = []
+# Seconds to keep retrieved results.
+cache_ttl = 300
+
+[exec]
+# Relative to the config directory. Built-in policy if absent.
+policy_file = "policy.toml"
+# Cancel a running command after this many seconds.
+timeout_s = 60
+
+[extensions]
+# Paths to extension manifests. Listing a path grants no permissions.
+list = []

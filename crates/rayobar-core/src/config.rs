@@ -1,0 +1,238 @@
+//! Overlay user keys onto the shipped TOML before typed decoding. This keeps one
+//! source of defaults and makes a misspelled privacy setting a startup error.
+use crate::error::Error;
+use serde::Deserialize;
+use std::{
+    fs,
+    io::ErrorKind,
+    path::{Path, PathBuf},
+};
+
+const DEFAULTS: &str = include_str!("../../../config/default.toml");
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Config {
+    pub general: General,
+    pub search: Search,
+    pub metrics: Metrics,
+    pub ai: Ai,
+    pub web: Web,
+    pub exec: Exec,
+    pub extensions: Extensions,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct General {
+    pub hotkey: String,
+    pub start_on_login: bool,
+    pub theme: Theme,
+    pub hide_on_blur: bool,
+    pub renderer: Renderer,
+    pub idle_trim_minutes: u32,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Search {
+    pub roots: Vec<PathBuf>,
+    pub excludes: Vec<PathBuf>,
+    pub include_hidden: bool,
+    pub content_search_folders: Vec<PathBuf>,
+    pub windows_fast_index: bool,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Metrics {
+    pub alerts: bool,
+    pub thresholds: Thresholds,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Thresholds {
+    pub disk: u8,
+    pub memory: u8,
+    pub cpu_temp: u8,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Ai {
+    pub provider: Provider,
+    pub base_url: String,
+    pub model: String,
+    pub privacy_mode: Privacy,
+    pub max_proposals_per_minute: u8,
+    pub commands_enabled: bool,
+    pub offline: bool,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Web {
+    pub providers: Vec<WebProvider>,
+    pub cache_ttl: u32,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Exec {
+    pub policy_file: PathBuf,
+    pub timeout_s: u32,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Extensions {
+    pub list: Vec<PathBuf>,
+}
+
+macro_rules! choices {
+    ($name:ident { $($variant:ident),+ }) => {
+        #[derive(Debug, Deserialize, Clone, Copy, PartialEq, Eq)]
+        #[serde(rename_all = "snake_case")]
+        pub enum $name { $($variant),+ }
+    };
+}
+
+choices!(Renderer { Auto, Cpu, Gpu });
+choices!(Theme {
+    System,
+    Dark,
+    Light
+});
+choices!(Provider {
+    None,
+    OpenaiCompatible
+});
+choices!(Privacy {
+    LocalOnly,
+    AskEachTime,
+    CloudAllowed
+});
+choices!(WebProvider {
+    Searxng,
+    Brave,
+    Tavily,
+    Duckduckgo
+});
+
+fn merge(base: &mut toml::Table, user: toml::Table) {
+    for (key, value) in user {
+        match (base.get_mut(&key), value) {
+            (Some(toml::Value::Table(old)), toml::Value::Table(new)) => merge(old, new),
+            (_, value) => {
+                base.insert(key, value);
+            }
+        }
+    }
+}
+
+impl Config {
+    pub fn load(path: &Path) -> Result<Self, Error> {
+        match fs::read_to_string(path) {
+            Ok(s) => Self::parse(&s),
+            Err(e) if e.kind() == ErrorKind::NotFound => Self::parse(""),
+            Err(e) => Err(Error::Read(path.into(), e)),
+        }
+    }
+
+    pub fn parse(input: &str) -> Result<Self, Error> {
+        let table = |s: &str| {
+            toml::from_str::<toml::Table>(s)
+                .map_err(|e| Error::Syntax(e.span().map_or(0, |s| s.start)))
+        };
+        let mut defaults = table(DEFAULTS)?;
+        merge(&mut defaults, table(input)?);
+        let mut config: Self = defaults
+            .try_into()
+            .map_err(|e: toml::de::Error| Error::Invalid(e.to_string()))?;
+        let g = &mut config.general;
+        if g.hotkey == "auto" {
+            g.hotkey = if cfg!(windows) {
+                "Alt+Space"
+            } else {
+                "Ctrl+Space"
+            }
+            .into();
+        }
+        let ai = &config.ai;
+        let t = &config.metrics.thresholds;
+        let invalid = |message: &str| Err(Error::Invalid(message.into()));
+        if g.hotkey.trim().is_empty() {
+            return invalid("general.hotkey cannot be empty");
+        }
+        if !matches!(t.disk, 1..=100) || !matches!(t.memory, 1..=100) || t.cpu_temp == 0 {
+            return invalid("metrics.thresholds needs percentages in 1..100 and positive cpu_temp");
+        }
+        if !(1..=5).contains(&ai.max_proposals_per_minute) {
+            return invalid("ai.max_proposals_per_minute must be 1 to 5");
+        }
+        if ai.provider != Provider::None && ai.model.trim().is_empty() {
+            return invalid("ai.model is required for this provider");
+        }
+        if !["https://", "http://"].iter().any(|scheme| {
+            ai.base_url
+                .strip_prefix(scheme)
+                .is_some_and(|rest| !rest.is_empty() && !rest.starts_with('/'))
+        }) || ai.base_url.contains(['@', '?', '#'])
+            || ai.base_url.contains(char::is_whitespace)
+        {
+            return invalid("ai.base_url must be HTTP(S) without credentials or query");
+        }
+        if config.exec.timeout_s == 0 || config.exec.policy_file.as_os_str().is_empty() {
+            return invalid("exec requires a positive timeout_s and policy_file");
+        }
+        if config
+            .search
+            .roots
+            .iter()
+            .any(|p| !p.is_absolute() && !p.starts_with("~"))
+        {
+            return invalid("search.roots must be absolute or start with ~");
+        }
+        Ok(config)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn offline_by_default() {
+        let c = Config::parse("").unwrap();
+        assert_eq!(c.ai.privacy_mode, Privacy::LocalOnly);
+        assert_eq!(c.ai.provider, Provider::None);
+        assert!(!c.ai.commands_enabled);
+        assert!(c.web.providers.is_empty());
+        assert!(c.extensions.list.is_empty());
+        assert!(!c.search.windows_fast_index);
+        assert!(c.search.content_search_folders.is_empty());
+    }
+
+    #[test]
+    fn nested_override_keeps_siblings() {
+        let c = Config::parse("[metrics.thresholds]\ndisk=78").unwrap();
+        assert_eq!(c.metrics.thresholds.disk, 78);
+        assert_eq!(c.metrics.thresholds.memory, 90);
+    }
+
+    #[test]
+    fn rejects_invalid_overrides() {
+        for input in [
+            "[ai",
+            "[ai]\napi_key='secret'",
+            "[ai]\nprivacy_mode='yes'",
+            "[exec]\ntimeout_s=0",
+            "[ai]\nmax_proposals_per_minute=6",
+            "[search]\nroots=['.']",
+            "[metrics.thresholds]\ndisk=110",
+        ] {
+            assert!(Config::parse(input).is_err(), "{input}");
+        }
+    }
+}
