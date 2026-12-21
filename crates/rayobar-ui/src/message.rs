@@ -2,10 +2,23 @@
 use rayobar_core::events::Intent;
 #[derive(Debug, Clone)]
 pub enum Message {
+    Search(rayobar_search::Update),
+    Move(bool),
+    Choose(usize),
+    Activate(Action),
+    Opened(Result<String, String>),
     Remote(Intent),
     Edit(String),
     Hide,
     Blur,
     Focus,
     Cycle(bool),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Action {
+    Open,
+    Reveal,
+    Copy,
+    Terminal,
 }

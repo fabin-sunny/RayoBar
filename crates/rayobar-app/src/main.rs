@@ -96,7 +96,7 @@ fn main() -> Result<()> {
                 tracing::error!("IPC listener stopped");
             }
         })?;
-    let boot = runtime::Boot::new(config, rx);
+    let boot = runtime::Boot::new(config, rx, &paths)?;
     #[cfg(all(target_os = "linux", feature = "wayland-layershell"))]
     if session.overlay() {
         return runner_layershell::run(boot);

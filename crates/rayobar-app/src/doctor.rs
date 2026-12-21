@@ -27,8 +27,17 @@ pub fn print(paths: &Paths, c: &Config, session: Session) {
             "tiny-skia"
         }
     );
+    let bytes = paths
+        .cache
+        .join("names.idx")
+        .metadata()
+        .map_or(0, |m| m.len());
     println!(
-        "Web providers: {:?}\nIndex: unavailable\nGPU sensors: unavailable\nLLM: not probed",
+        "Index: sorted filenames, {bytes} bytes, {} root(s)",
+        c.search.roots.len()
+    );
+    println!(
+        "Web providers: {:?}\nGPU sensors: unavailable\nLLM: not probed",
         c.web.providers
     );
 }

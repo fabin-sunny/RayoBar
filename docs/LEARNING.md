@@ -19,3 +19,13 @@
 5. Pure update logic decides which effect to request. Each runner translates effects to platform actions.
 6. The native registration guard stays in main until the event loop exits. Dropping it would unregister the shortcut.
 7. Cargo features remove optional dependencies at compile time. The registry probe makes the final choice at runtime.
+
+## P2
+
+1. Store borrows path slices from a mapping. Rust keeps the mapping alive while any row borrows it.
+2. A sorted array gives binary prefix lookup with a single offset per record.
+3. Arc shares each immutable baseline. A small map overlays edits and deletion markers.
+4. A watch guard sends a stop message on drop. Directory events are coalesced before querying metadata.
+5. A revision counter lets new input interrupt old fuzzy scans without blocking the event loop.
+6. Criterion compares candidate retrieval separately from ranking, which also scores path matches.
+7. A real temporary directory tests OS delivery and corruption recovery without touching personal files.

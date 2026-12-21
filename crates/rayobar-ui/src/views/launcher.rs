@@ -2,7 +2,7 @@
 use crate::{Bar, Message};
 use iced::{
     Background, Border, Color, Element, Fill, Theme, theme,
-    widget::{container, row, text, text_input},
+    widget::{column, container, row, text, text_input},
 };
 use rayobar_core::events::Mode;
 
@@ -43,19 +43,22 @@ pub fn view(bar: &Bar) -> Element<'_, Message> {
     let line = row![badge, field, text("Esc").size(13)]
         .spacing(12)
         .align_y(iced::Center);
-    container(line)
-        .center_y(Fill)
-        .width(Fill)
-        .padding([0, 18])
-        .style(|theme: &Theme| {
-            let p = theme.extended_palette();
-            container::Style::default()
-                .background(p.background.base.color)
-                .border(
-                    iced::border::rounded(17)
-                        .width(1)
-                        .color(p.background.strong.color),
-                )
-        })
-        .into()
+    container(column![
+        container(line).height(72).center_y(72),
+        crate::results::view(bar)
+    ])
+    .center_y(Fill)
+    .width(Fill)
+    .padding([0, 18])
+    .style(|theme: &Theme| {
+        let p = theme.extended_palette();
+        container::Style::default()
+            .background(p.background.base.color)
+            .border(
+                iced::border::rounded(17)
+                    .width(1)
+                    .color(p.background.strong.color),
+            )
+    })
+    .into()
 }

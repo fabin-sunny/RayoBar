@@ -17,3 +17,11 @@
 - interprocess binds the named pipe or Linux abstract Unix socket before UI initialization. Linux peers must have the same effective UID. Tokio drives IPC and portal signals on a dedicated thread. A bounded channel wakes iced without polling.
 - tracing routes application events through tracing-subscriber with a target filter. tracing-appender writes rotating files off the UI thread. Do not log message contents.
 - Allow the zero-clause BSD license used by interprocess dependencies recvmsg and doctest-file. Keep advisory warnings visible. The optional GPU chain through cryoglyph still resolves lru 0.16.4 (RUSTSEC-2026-0253). Recheck before distributing GPU builds.
+
+## P2
+
+- Keep the custom sorted filename array after the measured prefix comparison in PERFORMANCE.md. fst and criterion are bench-only. nucleo supplies literal fuzzy scoring. Prefix results appear before the exhaustive path pass, and a revision counter interrupts obsolete queries.
+- memmap2 provides read-only mappings. Use a direct file mapping only when the OS verifies immutability. For ordinary editable cache files, read into a private anonymous mapping and seal it read-only. This costs a copy but keeps a concurrent truncate from faulting the process.
+- tempfile atomically replaces snapshots and usage data. crc32fast detects accidental corruption, not malicious edits. RYB1 stores UTF-8 paths, a scope identifier and a checksum. Rebuild from the filesystem on unknown formats or changed scope. Skip non-UTF-8 paths rather than opening a lossy substitute.
+- ignore runs two walkers. notify subscribes per directory to skip excluded trees. Compact changes after three quiet seconds. libc sets Linux nice and idle I/O priority. Use idle thread priority on Windows because an idle process class would also deprioritize the UI.
+- freedesktop-desktop-entry decodes localized manifests without gettext. The windows crate enumerates current-user WinRT packages. opener handles default open and reveal. Fixed desktop actions live in rayobar-exec and pass separate arguments. serde_json stores bounded-age local usage history.

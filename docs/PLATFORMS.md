@@ -16,3 +16,9 @@ Start `rayobar --hidden` once at sign-in, then bind `rayobar toggle` using an ab
 - Hyprland — use `bind = CTRL, SPACE, exec, rayobar toggle` in a hyprlang config if needed.
 - On KDE, Sway and Hyprland with layer-shell support, verify overlay stacking, on-demand keyboard input and no leftover input region after Escape. Some compositors require a click for on-demand focus.
 - For the future Windows helper, check UAC occurs only after explicit opt-in and only for the helper.
+
+## Search checks
+
+1. Set roots to a temporary folder and launch RayoBar. Type part of a filename, rename the file from a terminal and verify the results update while the bar is open.
+2. Try a localized application name, a partial path and an excluded folder. Verify the selected row, clipboard and reveal actions.
+3. On Windows, try both a Start Menu shortcut and a packaged application. On Linux, try a Flatpak or Snap export if installed. Check terminal launching in a path with spaces.

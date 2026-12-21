@@ -8,3 +8,13 @@ publish = false
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
+fst = "0.4"
+rayobar-search.workspace = true
+tempfile.workspace = true
+
+[[bench]]
+name = "index"
+harness = false

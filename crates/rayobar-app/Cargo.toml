@@ -15,9 +15,11 @@ path = "src/main.rs"
 
 [dependencies]
 rayobar-core.workspace = true
+rayobar-search.workspace = true
+rayobar-exec.workspace = true
 anyhow.workspace = true
 iced.workspace = true
-rayobar-platform.workspace = true
+rayobar-platform = { workspace = true, features = ["desktop"] }
 rayobar-ui.workspace = true
 tokio.workspace = true
 tracing.workspace = true

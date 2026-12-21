@@ -29,3 +29,8 @@ Use Ctrl+Space on Linux or Alt+Space on Windows. Escape hides the bar.
 Tab and Shift+Tab cycle modes. Ctrl+1 through Ctrl+4 and Ctrl+M select modes.
 The first window milestone provides navigation and input. See
 [desktop setup](docs/PLATFORMS.md) for portal permissions and fallbacks.
+
+Type part of an app, folder, filename or path. Use ↑/↓ to select a match,
+Enter to open, Ctrl+Enter to reveal, Ctrl+Shift+C to copy the path, and
+Shift+Enter to open a terminal in the folder. Files under your home directory
+are indexed by default. Change `search.roots` before first launch to limit this.

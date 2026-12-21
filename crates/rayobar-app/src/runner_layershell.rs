@@ -48,13 +48,15 @@ fn update(s: &mut State, event: Event) -> Task<Event> {
     let Event::Ui(message) = event else {
         return Task::none();
     };
-    match s.bar.update(message) {
+    let previous = s.bar.height();
+    let task = match s.bar.update(message) {
+        Effect::Launch(action, hit) => runtime::launch(action, hit).map(Event::Ui),
         Effect::Quit => iced::exit(),
         Effect::Show if s.surface.is_none() => {
             let (id, task) = Event::layershell_open(NewLayerShellSettings {
                 layer: Layer::Overlay,
                 anchor: Anchor::Top,
-                size: Some((680, 72)),
+                size: Some((680, s.bar.height() as u32)),
                 margin: Some((180, 0, 0, 0)),
                 keyboard_interactivity: KeyboardInteractivity::OnDemand,
                 ..Default::default()
@@ -68,5 +70,17 @@ fn update(s: &mut State, event: Event) -> Task<Event> {
             .map_or_else(Task::none, |id| Task::done(Event::RemoveWindow(id))),
         Effect::Show | Effect::Focus => runtime::focus(),
         Effect::None => Task::none(),
+    };
+    if previous != s.bar.height()
+        && let Some(id) = s.surface
+    {
+        return Task::batch([
+            task,
+            Task::done(Event::SizeChange {
+                id,
+                size: (680, s.bar.height() as u32),
+            }),
+        ]);
     }
+    task
 }

@@ -9,3 +9,9 @@ The resident holds the IPC listener for its lifetime. OS hotkeys and IPC both
 feed a bounded Intent channel. An iced daemon consumes the stream even without
 windows. The view emits messages and the update function emits effects that
 the winit or layer-shell runner translates into native operations.
+
+Search has a scan worker and a query worker. The scan worker publishes a
+read-only snapshot plus pending changes. The query worker searches applications
+and filename prefixes first, then searches every path. A new keystroke
+invalidates the previous scan. Results carry their original query so the
+view can reject stale messages. An action always targets a selected row.

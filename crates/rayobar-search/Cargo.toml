@@ -8,3 +8,18 @@ publish = false
 
 [lints]
 workspace = true
+
+[dependencies]
+rayobar-core.workspace = true
+rayobar-platform.workspace = true
+ignore.workspace = true
+tempfile.workspace = true
+nucleo = "0.5"
+notify = "9"
+crc32fast = "1"
+serde_json.workspace = true
+serde.workspace = true
+
+[[test]]
+name = "search_e2e"
+path = "../../tests/integration/search_e2e.rs"

@@ -1,5 +1,5 @@
 //! Listen even to keys the text input captured so Escape always reaches the resident.
-use crate::Message;
+use crate::{Action, Message};
 use iced::{
     Event, Subscription, event,
     keyboard::{self, Key, key::Named},
@@ -15,6 +15,18 @@ pub fn subscription() -> Subscription<Message> {
             Some(Message::Focus)
         }
         Event::Keyboard(keyboard::Event::KeyPressed { key, modifiers, .. }) => match key.as_ref() {
+            Key::Named(Named::ArrowDown) => Some(Message::Move(true)),
+            Key::Named(Named::ArrowUp) => Some(Message::Move(false)),
+            Key::Named(Named::Enter) => Some(Message::Activate(if modifiers.control() {
+                Action::Reveal
+            } else if modifiers.shift() {
+                Action::Terminal
+            } else {
+                Action::Open
+            })),
+            Key::Character("c" | "C") if modifiers.control() && modifiers.shift() => {
+                Some(Message::Activate(Action::Copy))
+            }
             Key::Named(Named::Escape) => Some(Message::Hide),
             Key::Named(Named::Tab) => Some(Message::Cycle(modifiers.shift())),
             Key::Character(s) if modifiers.control() => {

@@ -63,13 +63,15 @@ fn activate(id: Id, wayland: bool) -> Task<Message> {
 }
 
 fn update(s: &mut State, message: Message) -> Task<Message> {
-    match s.bar.update(message) {
+    let previous = s.bar.height();
+    let task = match s.bar.update(message) {
+        Effect::Launch(action, hit) => runtime::launch(action, hit),
         Effect::Quit => iced::exit(),
         Effect::Show => {
             if let Some(id) = s.window {
                 window::set_mode(id, window::Mode::Windowed).chain(activate(id, s.wayland))
             } else {
-                let (id, task) = window::open(winit_mode::settings(true, 72.));
+                let (id, task) = window::open(winit_mode::settings(true, s.bar.height()));
                 s.window = Some(id);
                 let wayland = s.wayland;
                 task.then(move |id| activate(id, wayland))
@@ -85,5 +87,14 @@ fn update(s: &mut State, message: Message) -> Task<Message> {
         },
         Effect::Focus => runtime::focus(),
         Effect::None => Task::none(),
+    };
+    if previous != s.bar.height()
+        && let Some(id) = s.window
+    {
+        return Task::batch([
+            task,
+            window::resize(id, iced::Size::new(680., s.bar.height())),
+        ]);
     }
+    task
 }

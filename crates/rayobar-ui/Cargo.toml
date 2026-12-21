@@ -12,3 +12,4 @@ workspace = true
 [dependencies]
 iced.workspace = true
 rayobar-core.workspace = true
+rayobar-search.workspace = true

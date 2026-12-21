@@ -1,11 +1,18 @@
 //! Pure navigation state makes focus-loss and toggle races testable without a compositor.
-use crate::Message;
+use crate::{Action, Message};
 use rayobar_core::{
     config::{General, Theme},
     events::{Intent, Mode},
 };
+use rayobar_search::{Engine, Hit, Update};
+use std::sync::Arc;
 
 pub struct Bar {
+    pub search: Option<Arc<Engine>>,
+    pub hits: Vec<Hit>,
+    pub selected: usize,
+    pub status: Option<String>,
+    pub hint: bool,
     pub query: String,
     pub visible: bool,
     hide_on_blur: bool,
@@ -14,6 +21,7 @@ pub struct Bar {
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Effect {
+    Launch(Action, Hit),
     Show,
     Hide,
     Quit,
@@ -25,6 +33,11 @@ impl Bar {
     pub fn new(options: &General) -> Self {
         Self {
             query: String::new(),
+            search: None,
+            hits: Vec::new(),
+            selected: 0,
+            status: None,
+            hint: false,
             visible: false,
             hide_on_blur: options.hide_on_blur,
             theme: match options.theme {
@@ -35,13 +48,95 @@ impl Bar {
         }
     }
 
+    pub fn height(&self) -> f32 {
+        72. + if self.hits.is_empty() {
+            if self.status.is_some() || self.hint {
+                38.
+            } else {
+                0.
+            }
+        } else {
+            self.hits.len() as f32 * 54. + 36.
+        }
+    }
+
+    fn input(&mut self, value: String) {
+        self.query = value;
+        self.selected = 0;
+        self.hits.clear();
+        self.status = None;
+        let local = self.visible
+            && Mode::detect(&self.query) == Mode::Search
+            && !self.query.trim().is_empty();
+        if let Some(engine) = &self.search {
+            engine.query(if local {
+                self.query.clone()
+            } else {
+                String::new()
+            });
+        }
+    }
+
     pub fn update(&mut self, message: Message) -> Effect {
         match message {
+            Message::Search(Update::Results {
+                query,
+                hits,
+                complete,
+            }) if self.visible && self.query == query => {
+                self.selected = self
+                    .hits
+                    .get(self.selected)
+                    .and_then(|old| hits.iter().position(|h| h.path == old.path))
+                    .unwrap_or_default();
+                self.status = hits.is_empty().then(|| {
+                    if complete {
+                        "No matches".into()
+                    } else {
+                        "Indexing files…".into()
+                    }
+                });
+                self.hits = hits;
+                Effect::None
+            }
+            Message::Search(Update::WatchLimit) => {
+                self.hint = true;
+                Effect::None
+            }
+            Message::Search(Update::Unavailable) => {
+                self.status = Some("Index unavailable".into());
+                Effect::None
+            }
+            Message::Move(down) if !self.hits.is_empty() => {
+                let n = self.hits.len();
+                self.selected = (self.selected + if down { 1 } else { n - 1 }) % n;
+                Effect::None
+            }
+            Message::Choose(i) if i < self.hits.len() => {
+                self.selected = i;
+                self.update(Message::Activate(Action::Open))
+            }
+            Message::Activate(action) if self.visible => self
+                .hits
+                .get(self.selected)
+                .cloned()
+                .map_or(Effect::None, |h| Effect::Launch(action, h)),
+            Message::Opened(Ok(path)) => {
+                if let Some(search) = &self.search {
+                    search.opened(path);
+                }
+                self.update(Message::Hide)
+            }
+            Message::Opened(Err(e)) => {
+                self.status = Some(e);
+                self.hits.clear();
+                Effect::None
+            }
             Message::Remote(Intent::Quit) => Effect::Quit,
             Message::Remote(Intent::Toggle) if self.visible => self.update(Message::Hide),
             Message::Remote(intent) => {
                 if let Intent::Show(Some(mode)) = intent {
-                    self.query = mode.prefix().into();
+                    self.input(mode.prefix().into());
                 }
                 self.visible = true;
                 Effect::Show
@@ -49,7 +144,8 @@ impl Bar {
             Message::Blur if !self.hide_on_blur => Effect::None,
             Message::Blur | Message::Hide if self.visible => {
                 self.visible = false;
-                self.query = Mode::detect(&self.query).prefix().into();
+                self.hint = false;
+                self.input(Mode::detect(&self.query).prefix().into());
                 Effect::Hide
             }
             Message::Focus if self.visible => Effect::Focus,
@@ -71,7 +167,7 @@ impl Bar {
                 ))))
             }
             Message::Edit(value) => {
-                self.query = value;
+                self.input(value);
                 Effect::None
             }
             _ => Effect::None,
