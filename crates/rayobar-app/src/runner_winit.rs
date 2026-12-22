@@ -65,6 +65,7 @@ fn activate(id: Id, wayland: bool) -> Task<Message> {
 fn update(s: &mut State, message: Message) -> Task<Message> {
     let previous = s.bar.height();
     let task = match s.bar.update(message) {
+        Effect::Link(url) => runtime::browser(url),
         Effect::Launch(action, hit) => runtime::launch(action, hit),
         Effect::Quit => iced::exit(),
         Effect::Show => {

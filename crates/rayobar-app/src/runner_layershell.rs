@@ -50,6 +50,7 @@ fn update(s: &mut State, event: Event) -> Task<Event> {
     };
     let previous = s.bar.height();
     let task = match s.bar.update(message) {
+        Effect::Link(url) => runtime::browser(url).map(Event::Ui),
         Effect::Launch(action, hit) => runtime::launch(action, hit).map(Event::Ui),
         Effect::Quit => iced::exit(),
         Effect::Show if s.surface.is_none() => {

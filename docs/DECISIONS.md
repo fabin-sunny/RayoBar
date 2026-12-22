@@ -40,3 +40,9 @@
 - command-group provides process groups and Windows jobs. Tokio drains both pipes concurrently. Cap at 1 MiB per command and retain the last 32 KiB of display text. regex supplies best-effort audit filtering.
 - schemars generates strict output schemas. jsonschema validates required nullable fields before typed decoding. Disable external schema resolution. Use serde_json for model and audit data.
 - reqwest uses rustls and explicit ring to avoid a heavier native build on this host. This provider lacks hybrid post-quantum support and rustls marks its constructor deprecated. Revisit AWS-LC for distribution. url parses loopback hosts, with redirects and proxies disabled.
+
+## P5
+
+- Reuse the shared HTTP gate and reqwest. Even localhost metasearch can forward queries upstream. Local-only mode therefore blocks all web search. Seven-second provider timeouts start after consent.
+- scraper parses DuckDuckGo result anchors and text without executing markup. Ignore redirects and custom URL schemes. Skip optional article downloads to reduce remote exposure and latency.
+- Cache up to 48 query results in memory. Synthesis always uses the current numbered snippets. Bounds checking cannot validate the truth of an answer. Return sources after invalid citations or synthesis failure.

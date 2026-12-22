@@ -70,3 +70,15 @@ pub fn terminal(path: &Path) -> io::Result<()> {
     }
     Err(io::Error::other("no terminal found"))
 }
+
+/// Sources are user-selected HTTP(S) links. Never hand a file or custom protocol to the OS.
+pub fn browser(link: &str) -> io::Result<()> {
+    let url = url::Url::parse(link).map_err(io::Error::other)?;
+    if !matches!(url.scheme(), "https" | "http")
+        || !url.username().is_empty()
+        || url.password().is_some()
+    {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    opener::open_browser(url.as_str()).map_err(io::Error::other)
+}

@@ -29,6 +29,7 @@ pub struct Bar {
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Effect {
+    Link(String),
     Launch(Action, Hit),
     Show,
     Hide,
@@ -117,9 +118,11 @@ impl Bar {
                 self.flow.update(event)
             }
             Message::Activate(Action::Open)
-                if self.visible && Mode::detect(&self.query) == Mode::Command =>
+                if self.visible
+                    && matches!(Mode::detect(&self.query), Mode::Command | Mode::Web) =>
             {
-                self.flow.submit(Mode::Command, self.query[1..].trim());
+                self.flow
+                    .submit(Mode::detect(&self.query), self.query[1..].trim());
                 Effect::None
             }
             Message::Panel(panel) => {

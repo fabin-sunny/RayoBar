@@ -50,3 +50,12 @@
 6. select! races pipe drainage against cancellation and timeout.
 7. A Drop guard cleans up the process group if the future is abandoned.
 8. Hash links help identify edits when you have a trusted final digest.
+
+## P5 — Web answers
+
+1. A provider trait lets tests replace HTTP with a local fake.
+2. A VecDeque bounds cache growth and Instant avoids wall-clock jumps.
+3. Early returns distinguish empty results from provider failure.
+4. Borrowed strings allow validating citation ranges without copying prose.
+5. A parsed URL lets the launcher enforce a scheme allowlist before opening.
+6. Numbering is stable because the view retains the same Arc as the answer.

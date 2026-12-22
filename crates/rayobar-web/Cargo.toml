@@ -8,3 +8,16 @@ publish = false
 
 [lints]
 workspace = true
+
+[dependencies]
+rayobar-ai.workspace=true
+rayobar-core.workspace=true
+reqwest.workspace=true
+url.workspace=true
+serde.workspace=true
+serde_json.workspace=true
+schemars.workspace=true
+scraper = {version="0.29",default-features=false}
+
+[dev-dependencies]
+tokio={workspace=true, features=["macros"]}

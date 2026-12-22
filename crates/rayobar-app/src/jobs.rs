@@ -15,6 +15,8 @@ use std::{sync::Arc, time::Duration};
 use tokio::sync::mpsc::{self, UnboundedReceiver, UnboundedSender};
 
 struct Worker {
+    web: rayobar_core::config::Web,
+    cache: rayobar_web::Cache,
     ai: Ai,
     runner: Runner,
     limits: Limits,
@@ -27,6 +29,8 @@ pub fn start(
     let (tx, mut rx) = mpsc::unbounded_channel::<Job>();
     let (reply, events) = mpsc::unbounded_channel();
     let mut worker = Worker {
+        web: config.web.clone(),
+        cache: Default::default(),
         ai: config.ai.clone(),
         limits: Limits::default(),
         runner: Runner {
@@ -73,6 +77,22 @@ impl Worker {
             network,
             key: None,
         };
+        if mode == Mode::Web {
+            use rayobar_core::config::{Provider, WebProvider};
+            let keys = |k| match k {
+                WebProvider::Brave => std::env::var("RAYOBAR_BRAVE_KEY").ok(),
+                WebProvider::Tavily => std::env::var("RAYOBAR_TAVILY_KEY").ok(),
+                _ => None,
+            };
+            let model =
+                (self.ai.provider != Provider::None).then_some((&chat, self.ai.model.as_str()));
+            let page = self
+                .cache
+                .answer(&self.web, network, &prompt, &keys, model)
+                .await
+                .map_err(anyhow::Error::msg)?;
+            return Ok(Event::Page(Arc::new(page)));
+        }
         if mode != Mode::Command || !self.ai.commands_enabled {
             return Err(rayobar_ai::Error::Disabled.into());
         }

@@ -10,6 +10,7 @@ publish = false
 workspace = true
 
 [dependencies]
+url.workspace=true
 opener = { version = "0.9", features = ["reveal"] }
 serde.workspace = true
 serde_json.workspace = true

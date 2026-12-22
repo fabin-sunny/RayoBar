@@ -23,3 +23,13 @@ the exact command. Enter never means Run. Each step needs its own click.
 Escape cancels. Optional policy.toml beside config.toml follows
 [the example](../config/policy.default.toml). A missing custom policy or
 invalid policy stops startup. Even allow entries require explicit approval.
+
+## Web answers
+
+Set ai.privacy_mode to "ask_each_time" and web.providers to an ordered list,
+for example `["searxng", "brave", "tavily", "duckduckgo"]`. SearXNG needs
+JSON enabled in its settings.yml and web.searxng_url pointing at the instance.
+Brave and Tavily use RAYOBAR_BRAVE_KEY and RAYOBAR_TAVILY_KEY. DuckDuckGo HTML
+is best effort. Enter `? rust ownership` and press Enter. Each attempt shows
+the destination and redacted query. A configured model receives snippets
+only. Clicking a source opens it in the default browser outside RayoBar.

@@ -73,6 +73,7 @@ pub struct Ai {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Web {
+    pub searxng_url: String,
     pub providers: Vec<WebProvider>,
     pub cache_ttl: u32,
 }

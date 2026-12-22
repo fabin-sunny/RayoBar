@@ -116,3 +116,20 @@ pub fn launch(action: Action, hit: Hit) -> Task<Message> {
         Message::Opened,
     )
 }
+
+pub fn browser(url: String) -> Task<Message> {
+    Task::perform(
+        async move {
+            tokio::task::spawn_blocking(move || rayobar_exec::desktop::browser(&url))
+                .await
+                .is_ok_and(|r| r.is_ok())
+        },
+        |ok| {
+            if ok {
+                Message::Hide
+            } else {
+                Message::Opened(Err("Browser unavailable".into()))
+            }
+        },
+    )
+}

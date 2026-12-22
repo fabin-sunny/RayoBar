@@ -47,6 +47,8 @@ commands_enabled = false
 offline = false
 
 [web]
+# Base URL of a trusted SearXNG server with JSON enabled.
+searxng_url = "http://127.0.0.1:8080"
 # Ordered failover list. Empty disables all web requests.
 providers = []
 # Seconds to keep retrieved results.

@@ -23,6 +23,8 @@ pub struct Job {
 }
 #[derive(Debug, Clone)]
 pub enum Event {
+    Page(Arc<rayobar_web::Page>),
+    Link(usize),
     Payload(String, mpsc::Sender<()>),
     Send(mpsc::Sender<()>),
     Planned(Arc<Review>),
@@ -40,6 +42,7 @@ pub enum Event {
 }
 #[derive(Default)]
 pub struct Flow {
+    page: Option<Arc<rayobar_web::Page>>,
     payload: Option<(String, mpsc::Sender<()>)>,
     pub id: u64,
     pub jobs: Option<mpsc::UnboundedSender<Job>>,
@@ -68,7 +71,7 @@ impl Flow {
         }
     }
     pub fn active(&self) -> bool {
-        self.review.is_some() || !self.status.is_empty()
+        self.page.is_some() || self.review.is_some() || !self.status.is_empty()
     }
     pub fn submit(&mut self, mode: Mode, prompt: &str) {
         if self.active() {
@@ -103,6 +106,15 @@ impl Flow {
     }
     pub fn update(&mut self, event: Event) -> Effect {
         match event {
+            Event::Page(p) if self.cancel.is_some() => {
+                self.reset();
+                self.page = Some(p)
+            }
+            Event::Link(i) => {
+                if let Some(source) = self.page.as_ref().and_then(|p| p.sources.get(i)) {
+                    return Effect::Link(source.url.clone());
+                }
+            }
             Event::Payload(s, tx) if self.cancel.is_some() => {
                 self.payload = Some((s, tx));
                 self.status = "Credentials are excluded from this preview.".into()
@@ -217,6 +229,19 @@ pub fn view(f: &Flow) -> Element<'_, Message> {
             .push(text("What will be sent").size(20))
             .push(text(s).font(Font::MONOSPACE).size(13));
         actions = actions.push(button("Send once").on_press(msg(Event::Send(tx.clone()))));
+    }
+    if let Some(p) = &f.page {
+        body = body.push(text(&p.answer).size(17));
+        for (i, s) in p.sources.iter().enumerate() {
+            body = body
+                .push(
+                    button(text(format!("[{}]  {}", i + 1, s.title)))
+                        .on_press(msg(Event::Link(i)))
+                        .style(button::text),
+                )
+                .push(text(&s.url).size(13))
+                .push(text(&s.snippet).size(14));
+        }
     }
     if let Some(r) = &f.review {
         if let Some(q) = &r.plan.clarifying_question {
