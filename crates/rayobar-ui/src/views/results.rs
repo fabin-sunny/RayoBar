@@ -34,41 +34,28 @@ pub fn view(bar: &Bar) -> Element<'_, Message> {
     for (i, hit) in bar.hits.iter().enumerate() {
         let selected = bar.selected == i;
         let body = column![
-            text(shorten(&hit.name, 46))
-                .size(16)
+            text(shorten(&hit.name, 39))
+                .size(15)
                 .wrapping(text::Wrapping::None),
-            text(shorten(&hit.path, 68))
+            text(shorten(&hit.path, 53))
                 .size(12)
                 .style(glass::secondary)
                 .wrapping(text::Wrapping::None)
         ]
-        .spacing(2)
+        .spacing(1)
         .width(Fill);
         let content = row![
-            container(canvas(Icon(hit.kind)).width(24).height(24))
-                .padding(5)
-                .style(glass::chip),
+            canvas(Icon(hit.kind)).width(24).height(24),
             body,
-            if selected {
-                glass::key("Enter")
-            } else {
-                text(match hit.kind {
-                    Kind::Folder => "Folder",
-                    Kind::File => "File",
-                    Kind::App => "App",
-                })
-                .size(12)
-                .style(glass::secondary)
-                .into()
-            }
+            glass::key(if selected { "Enter" } else { "" })
         ]
         .align_y(Center)
         .spacing(12);
         rows = rows.push(
             button(content)
                 .width(Fill)
-                .height(54)
-                .padding([6, 12])
+                .height(crate::app::ROW_HEIGHT)
+                .padding([4, 10])
                 .on_press(Message::Choose(i))
                 .style(move |t: &Theme, status| {
                     if selected || status == button::Status::Hovered {
@@ -87,23 +74,17 @@ pub fn view(bar: &Bar) -> Element<'_, Message> {
     } else if let Some(status) = &bar.status {
         status
     } else if !bar.hits.is_empty() {
-        let actions = row![
-            glass::key("Ctrl Enter"),
-            text("Reveal").size(12),
-            glass::key("Ctrl Shift C"),
-            text("Copy path").size(12),
-            glass::key("Shift Enter"),
-            text("Terminal").size(12),
-        ]
-        .spacing(10)
-        .align_y(Center);
-        rows = rows.push(container(actions).padding([6, 12]));
+        let actions =
+            text("Ctrl+Enter  Reveal      Ctrl+Shift+C  Copy path      Shift+Enter  Terminal")
+                .style(glass::secondary)
+                .size(11);
+        rows = rows.push(container(actions).padding([7, 10]));
         ""
     } else {
         ""
     };
     if !note.is_empty() {
-        rows = rows.push(container(text(note).size(12)).padding([8, 12]));
+        rows = rows.push(container(text(note).size(12).style(glass::secondary)).padding([7, 10]));
     }
     rows.into()
 }
@@ -120,11 +101,7 @@ impl canvas::Program<Message> for Icon {
         _: iced::mouse::Cursor,
     ) -> Vec<canvas::Geometry> {
         let mut f = canvas::Frame::new(renderer, bounds.size());
-        let color = match self.0 {
-            Kind::Folder => glass::accent(theme),
-            Kind::App if glass::dark(theme) => iced::Color::from_rgb8(195, 176, 255),
-            _ => theme.palette().text.scale_alpha(0.86),
-        };
+        let color = theme.palette().text.scale_alpha(0.76);
         let stroke = canvas::Stroke::default().with_color(color).with_width(1.5);
         match self.0 {
             Kind::App => {
@@ -152,7 +129,6 @@ impl canvas::Program<Message> for Icon {
                     }
                     p.close();
                 });
-                f.fill(&outline, color.scale_alpha(0.16));
                 f.stroke(&outline, stroke);
                 if kind == Kind::File {
                     for y in [11., 15.] {

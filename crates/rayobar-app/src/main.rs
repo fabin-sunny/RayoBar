@@ -27,6 +27,10 @@ fn main() -> Result<()> {
         println!("{}", cli::HELP);
         return Ok(());
     }
+    let session = Session::detect();
+    let overlay = matches!(action, Action::Start(_)) && session.overlay();
+    let native_wayland =
+        matches!(action, Action::Start(_)) && !overlay && session.prepare_toplevel();
     let paths = Paths::discover()?;
     let name = single_instance::endpoint(&paths.data);
     let rt = tokio::runtime::Builder::new_current_thread()
@@ -45,7 +49,6 @@ fn main() -> Result<()> {
         .hotkey
         .parse()
         .context("invalid general.hotkey")?;
-    let session = Session::detect();
     let show = match action {
         Action::Check => {
             rayobar_mcp::manifest::validate(&jobs::extension_paths(&config, &paths))?;
@@ -122,8 +125,8 @@ fn main() -> Result<()> {
             }
         })?;
     #[cfg(all(target_os = "linux", feature = "wayland-layershell"))]
-    if session.overlay() {
+    if overlay {
         return runner_layershell::run(boot);
     }
-    runner_winit::run(boot, session == Session::Wayland)
+    runner_winit::run(boot, native_wayland)
 }

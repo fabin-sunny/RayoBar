@@ -31,7 +31,12 @@ pub fn run(boot: Boot, wayland: bool) -> anyhow::Result<()> {
         view,
     )
     .title(|_: &State, _| String::from("RayoBar"))
-    .subscription(|_| rayobar_ui::subscription())
+    .subscription(|_| {
+        iced::Subscription::batch([
+            rayobar_ui::subscription(),
+            window::resize_events().map(|_| Message::Resized),
+        ])
+    })
     .theme(|s: &State, _| s.bar.theme.clone())
     .style(|_, theme| rayobar_ui::style(theme))
     .run()
@@ -47,23 +52,35 @@ fn activate(id: Id, wayland: bool) -> Task<Message> {
     if wayland {
         return focus;
     }
-    focus.chain(window::raw_id::<Message>(id).then(|raw| {
+    focus.chain(position(id, true))
+}
+
+fn position(id: Id, activate: bool) -> Task<Message> {
+    window::raw_id::<Message>(id).then(move |raw| {
         Task::perform(
             async move {
                 let _ = tokio::task::spawn_blocking(move || {
-                    if winit_mode::activate(raw).is_err() {
-                        tracing::warn!("Desktop denied activation");
+                    if winit_mode::position(raw, activate).is_err() {
+                        tracing::warn!("Desktop denied window placement");
                     }
                 })
                 .await;
             },
-            |_| Message::Focus,
+            |_| (),
         )
-    }))
+        .discard()
+    })
 }
 
 fn update(s: &mut State, message: Message) -> Task<Message> {
-    let previous = s.bar.height();
+    if matches!(message, Message::Resized) {
+        return if !s.wayland && s.bar.visible {
+            s.window.map_or_else(Task::none, |id| position(id, false))
+        } else {
+            Task::none()
+        };
+    }
+    let previous = s.bar.size();
     let effect = s.bar.update(message);
     let timer = if effect == Effect::Hide {
         runtime::idle(&s.bar)
@@ -79,7 +96,7 @@ fn update(s: &mut State, message: Message) -> Task<Message> {
             if let Some(id) = s.window {
                 window::set_mode(id, window::Mode::Windowed).chain(activate(id, s.wayland))
             } else {
-                let (id, task) = window::open(winit_mode::settings(true, s.bar.height()));
+                let (id, task) = window::open(winit_mode::settings(true, s.bar.size()));
                 s.window = Some(id);
                 let wayland = s.wayland;
                 task.then(move |id| activate(id, wayland))
@@ -94,16 +111,14 @@ fn update(s: &mut State, message: Message) -> Task<Message> {
             None => Task::none(),
         },
         Effect::Focus => runtime::focus(),
+        Effect::CheckBlur(epoch) => runtime::check_blur(epoch),
         Effect::None => Task::none(),
     };
     let task = Task::batch([task, timer]);
-    if previous != s.bar.height()
+    if previous != s.bar.size()
         && let Some(id) = s.window
     {
-        return Task::batch([
-            task,
-            window::resize(id, iced::Size::new(680., s.bar.height())),
-        ]);
+        return Task::batch([task, window::resize(id, s.bar.size())]);
     }
     task
 }

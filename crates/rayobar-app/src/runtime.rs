@@ -67,9 +67,7 @@ impl Boot {
             self.config.clone(),
             self.first,
         ));
-        if self.first {
-            bar.query = "/settings".into();
-        }
+
         bar.flow.jobs = Some(self.jobs.clone());
         let replies = self.replies.take().map_or_else(Task::none, |rx| {
             Task::stream(stream::unfold(rx, |mut rx| async move {
@@ -92,7 +90,17 @@ impl Boot {
             }))
         });
         let trim = idle(&bar);
-        (bar, Task::batch([task, search, metrics, replies, trim]))
+        (
+            bar,
+            Task::batch([
+                iced::system::theme().map(Message::SystemTheme),
+                task,
+                search,
+                metrics,
+                replies,
+                trim,
+            ]),
+        )
     }
 }
 
@@ -158,5 +166,13 @@ pub fn idle(bar: &Bar) -> Task<Message> {
     Task::perform(
         async move { tokio::time::sleep(std::time::Duration::from_secs(secs)).await },
         move |_| Message::Idle(epoch),
+    )
+}
+
+/// Briefly coalesce focus transitions without delaying Escape or toggle.
+pub fn check_blur(epoch: u64) -> Task<Message> {
+    Task::perform(
+        async { tokio::time::sleep(std::time::Duration::from_millis(90)).await },
+        move |_| Message::BlurElapsed(epoch),
     )
 }

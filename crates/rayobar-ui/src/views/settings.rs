@@ -118,9 +118,9 @@ pub fn update(bar: &mut Bar, event: Edit) -> Effect {
             d.busy = false;
             match result {
                 Ok(config) => {
-                    bar.theme = crate::theme::selected(config.general.theme);
                     *d = Draft::new((*config).clone(), false);
-                    d.status = "Saved. Restart for hotkey, folders and alerts.".into()
+                    d.status = "Saved. Restart for hotkey, folders and alerts.".into();
+                    bar.apply_theme(config.general.theme);
                 }
                 Err(e) => d.status = e,
             }

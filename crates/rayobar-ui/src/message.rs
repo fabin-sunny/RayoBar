@@ -3,6 +3,8 @@ use rayobar_core::events::Intent;
 #[derive(Debug, Clone)]
 pub enum Message {
     Idle(u64),
+    SystemTheme(iced::theme::Mode),
+    Resized,
     Prefs(crate::settings::Edit),
     Terminate(u32),
     Stopped,
@@ -22,6 +24,7 @@ pub enum Message {
     Edit(String),
     Hide,
     Blur,
+    BlurElapsed(u64),
     Focus,
     Cycle(bool),
 }

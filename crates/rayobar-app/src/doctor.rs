@@ -14,6 +14,8 @@ pub fn print(paths: &Paths, c: &Config, session: Session) {
         "Window: {}",
         if session.overlay() {
             "layer-shell overlay"
+        } else if session.centered_xwayland() {
+            "XWayland popup (centered)"
         } else {
             "winit toplevel"
         }

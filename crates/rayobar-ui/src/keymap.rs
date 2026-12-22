@@ -8,7 +8,7 @@ use iced::{
 use rayobar_core::events::{Intent, Mode};
 
 pub fn subscription() -> Subscription<Message> {
-    event::listen_with(|event, _, _| match event {
+    let input = event::listen_with(|event, _, _| match event {
         Event::Window(window::Event::Unfocused) => Some(Message::Blur),
         Event::Window(window::Event::CloseRequested) => Some(Message::Hide),
         Event::Window(window::Event::Focused | window::Event::Opened { .. }) => {
@@ -45,5 +45,9 @@ pub fn subscription() -> Subscription<Message> {
             _ => None,
         },
         _ => None,
-    })
+    });
+    Subscription::batch([
+        input,
+        iced::system::theme_changes().map(Message::SystemTheme),
+    ])
 }

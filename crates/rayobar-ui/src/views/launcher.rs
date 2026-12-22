@@ -1,12 +1,10 @@
-//! Keep the brand and keyboard hints outside the editable text. The same
-//! glass surface surrounds search, settings, metrics and approval cards.
-use crate::{Bar, Message, glass};
+//! Keep the shortcut surface to one focused input. Prefixes remain editable
+//! and sufficient to identify a mode without a separate badge or toolbar.
+use crate::{Bar, Message, app::INPUT_HEIGHT, glass};
 use iced::{
-    Background, Border, Color, Element, Fill, Theme, theme,
-    widget::{canvas, column, container, image, row, stack, text, text_input},
+    Background, Border, Color, Element, Fill, Point, Theme, theme,
+    widget::{canvas, column, container, row, stack, text_input},
 };
-use rayobar_core::events::Mode;
-use std::sync::OnceLock;
 
 pub fn style(theme: &Theme) -> theme::Style {
     theme::Style {
@@ -15,75 +13,63 @@ pub fn style(theme: &Theme) -> theme::Style {
     }
 }
 
-fn logo() -> image::Handle {
-    static HANDLE: OnceLock<image::Handle> = OnceLock::new();
-    HANDLE
-        .get_or_init(|| {
-            image::Handle::from_rgba(
-                64,
-                64,
-                &include_bytes!("../../../../assets/icons/rayobar-64.rgba")[..],
-            )
-        })
-        .clone()
+struct SearchIcon;
+impl canvas::Program<Message> for SearchIcon {
+    type State = ();
+    fn draw(
+        &self,
+        _: &(),
+        renderer: &iced::Renderer,
+        t: &Theme,
+        b: iced::Rectangle,
+        _: iced::mouse::Cursor,
+    ) -> Vec<canvas::Geometry> {
+        let mut frame = canvas::Frame::new(renderer, b.size());
+        let stroke = canvas::Stroke::default()
+            .with_color(t.palette().text.scale_alpha(0.78))
+            .with_width(1.7)
+            .with_line_cap(canvas::LineCap::Round);
+        frame.stroke(&canvas::Path::circle(Point::new(8.5, 8.5), 6.5), stroke);
+        frame.stroke(
+            &canvas::Path::line(Point::new(13.2, 13.2), Point::new(18.5, 18.5)),
+            stroke,
+        );
+        vec![frame.into_geometry()]
+    }
 }
 
 pub fn view(bar: &Bar) -> Element<'_, Message> {
-    let label = if bar.query == "/settings" {
-        "Settings"
-    } else if bar.query.starts_with("/mcp ") {
-        "Extension"
-    } else {
-        match Mode::detect(&bar.query) {
-            Mode::Search => "",
-            Mode::Command => "Command",
-            Mode::Web => "Web",
-            Mode::Metrics => "System",
-            Mode::Explain => "Explain",
-        }
-    };
-    let field = text_input("Search apps, files and folders…", &bar.query)
+    let field = text_input("Search…", &bar.query)
         .id("query")
         .on_input(Message::Edit)
-        .size(21)
-        .padding(5)
-        .style(|theme, status| text_input::Style {
+        .size(18)
+        .padding([6, 0])
+        .style(|theme: &Theme, status| text_input::Style {
             background: Background::Color(Color::TRANSPARENT),
             border: Border::default(),
-            placeholder: glass::secondary(theme)
-                .color
-                .unwrap_or(theme.palette().text),
+            placeholder: theme.palette().text.scale_alpha(0.72),
+            value: theme.palette().text,
+            selection: theme.palette().text.scale_alpha(0.2),
             ..text_input::default(theme, status)
         });
-    let mut line = row![image(logo()).width(39).height(39), field]
-        .spacing(10)
+    let line = row![canvas(SearchIcon).width(21).height(21), field]
+        .spacing(13)
         .align_y(iced::Center);
-    if !label.is_empty() {
-        line = line.push(
-            container(text(label).size(13))
-                .style(|t: &Theme| glass::chip(t).color(glass::accent(t)))
-                .padding([4, 10]),
-        );
-    }
-    let line = line.push(glass::key("Esc"));
-    let body = if let Some(d) = bar.settings.as_ref().filter(|_| bar.query == "/settings") {
-        crate::settings::view(d)
+    let mut content = column![container(line).center_y(INPUT_HEIGHT).padding([0, 18])];
+    if let Some(d) = bar.settings.as_ref().filter(|_| bar.query == "/settings") {
+        content = content.push(container(crate::settings::view(d)).padding([8, 16]));
     } else if bar.flow.active() {
-        crate::review::view(&bar.flow)
+        content = content.push(container(crate::review::view(&bar.flow)).padding([8, 16]));
     } else if bar.metrics() {
-        crate::metrics::view(bar)
-    } else {
-        crate::results::view(bar)
-    };
-    let content = container(column![
-        container(line).height(72).center_y(72).padding([0, 5]),
-        body
-    ])
+        content = content.push(container(crate::metrics::view(bar)).padding([8, 16]));
+    } else if !bar.query.trim().is_empty() {
+        content = content.push(container(crate::results::view(bar)).padding([4, 8]));
+    }
+    stack![
+        canvas(glass::Surface).width(Fill).height(Fill),
+        content.width(Fill).height(Fill)
+    ]
     .width(Fill)
     .height(Fill)
-    .padding([0, 16]);
-    stack![canvas(glass::Surface).width(Fill).height(Fill), content]
-        .width(Fill)
-        .height(Fill)
-        .into()
+    .into()
 }

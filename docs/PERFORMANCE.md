@@ -139,3 +139,21 @@ was GLIBC_2.35. Help and configuration validation ran under the Debian
 
 These runs used the unpacked binary with an empty search root. They
 exclude AppImage mounting, first-run setup and full desktop indexing.
+
+## Compact monochrome launcher
+
+The updated package binaries measured 19,023,688 bytes on Linux and
+12,785,152 bytes on Windows x86-64. Two Linux release runs of
+`scripts/measure_x11.sh` measured the time to map a window on a private
+Xwayland display. The run immediately after packaging exceeded the cold
+start target. Neither run flushed the page cache.
+
+| Run | Cold map | Warm median | Warm p95 | Hidden RSS | CPU over 5 s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| First | 1,382 ms | 25 ms | 29 ms | 22,808 KiB | 0.20% |
+| Second | 64 ms | 26 ms | 28 ms | 22,752 KiB | 0.00% |
+
+After timing, the script checks geometry and focus following Metrics and
+Settings. Both runs reopened the 500 × 56 input at (330, 392) on the
+1160 × 840 display. These checks cover X11 placement and the CLI fallback.
+Native Windows behavior and the Wayland portal grant need desktop testing.

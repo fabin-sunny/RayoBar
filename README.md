@@ -6,15 +6,21 @@ RayoBar is a keyboard launcher for Windows 10/11 and Linux. Search files and
 applications, see system activity or review a proposed command without leaving
 your current desktop. Local search and metrics work without a model or API key.
 
-![RayoBar showing local files and keyboard actions](docs/screenshots/launcher.png)
+![A compact monochrome search field centered over the desktop](docs/screenshots/compact.png)
 
 ## Get started
 
 Install the per-user Windows setup, use the Linux Debian package, or mark
 the AppImage executable and launch it. The tarball also contains the standalone
-binary under `RayoBar/usr/bin`. On first launch choose your shortcut and
-folders. Use **Ctrl+Space** on Linux or **Alt+Space** on Windows to reopen
-the bar. On Wayland you can bind `rayobar toggle` in your compositor.
+binary under `RayoBar/usr/bin`. Press **Ctrl+Space** on Linux or **Alt+Space**
+on Windows. Each shortcut press that opens RayoBar starts a fresh search.
+On Wayland you can bind `rayobar toggle` in your compositor.
+
+Press **Ctrl+,** to choose your shortcut, folders and appearance. The bar
+follows the system theme by default. [Light glass](docs/screenshots/light.png)
+and [dark glass](docs/screenshots/compact.png) are also available separately.
+
+![Local matches expand below the search field](docs/screenshots/launcher.png)
 
 | Input | Action |
 | --- | --- |

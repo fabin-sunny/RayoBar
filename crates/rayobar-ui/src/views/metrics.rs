@@ -142,7 +142,7 @@ fn overview<'a>(bar: &'a Bar, s: &'a Snapshot) -> Element<'a, Message> {
         let tile = column![
             text(*title).size(13).style(crate::glass::secondary),
             text(value).size(if i == 3 { 14 } else { 18 }),
-            canvas(Sparkline(values, scale, i)).width(Fill).height(28)
+            canvas(Sparkline(values, scale)).width(Fill).height(28)
         ]
         .spacing(5);
         tiles = tiles.push(

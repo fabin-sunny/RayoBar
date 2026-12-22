@@ -103,5 +103,13 @@
 1. A stack draws the glass canvas behind the normal interactive widgets.
 2. A rounded path clips the tint, reflection and rim to one silhouette.
 3. Gradient stops use logical coordinates so the glass scales with its window.
-4. OnceLock shares the decoded logo handle across view rebuilds.
+4. A canvas path draws the magnifying glass at the current display scale.
 5. Both runners use the same theme helpers for the result list and live panels.
+
+## Compact launcher
+
+1. Bar::size derives both dimensions from query and panel state.
+2. Returning the same small size while hidden keeps the next show predictable.
+3. An iced subscription passes desktop appearance changes through the normal update loop.
+4. A delayed message carries a generation number so refocusing cancels stale dismissals.
+5. Resizing and activation are separate so rearranging results never steals focus.

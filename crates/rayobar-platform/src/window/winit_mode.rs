@@ -1,10 +1,10 @@
 //! Use logical sizes for DPI scaling and avoid desktop chrome and task-switcher entries.
-use iced::{Point, Size, window};
+use iced::{Size, window};
 
-pub fn settings(visible: bool, height: f32) -> window::Settings {
+pub fn settings(visible: bool, size: Size) -> window::Settings {
     let mut options = window::Settings {
         visible,
-        size: Size::new(680., height),
+        size,
         decorations: false,
         transparent: true,
         blur: true,
@@ -15,12 +15,7 @@ pub fn settings(visible: bool, height: f32) -> window::Settings {
         )
         .ok(),
         resizable: false,
-        position: window::Position::SpecificWith(|size, screen| {
-            Point::new(
-                ((screen.width - size.width) / 2.).max(0.),
-                screen.height * 0.25,
-            )
-        }),
+        position: window::Position::Centered,
         level: window::Level::AlwaysOnTop,
         exit_on_close_request: false,
         ..Default::default()
@@ -39,7 +34,7 @@ pub fn settings(visible: bool, height: f32) -> window::Settings {
 
 // Override-redirect bypasses the X11 window manager, including its usual focus and placement.
 #[cfg(target_os = "linux")]
-pub fn activate(raw: u64) -> Result<(), Box<dyn std::error::Error>> {
+pub fn position(raw: u64, activate: bool) -> Result<(), Box<dyn std::error::Error>> {
     use x11rb::{
         connection::Connection,
         protocol::{
@@ -52,9 +47,10 @@ pub fn activate(raw: u64) -> Result<(), Box<dyn std::error::Error>> {
     let window = u32::try_from(raw)?;
     // Opt in only when a compositor has advertised the KDE blur atom.
     // An empty region follows the entire window as its height changes.
-    if let Ok(reply) = conn
-        .intern_atom(true, b"_KDE_NET_WM_BLUR_BEHIND_REGION")?
-        .reply()
+    if activate
+        && let Ok(reply) = conn
+            .intern_atom(true, b"_KDE_NET_WM_BLUR_BEHIND_REGION")?
+            .reply()
         && reply.atom != 0
     {
         use x11rb::{
@@ -72,33 +68,52 @@ pub fn activate(raw: u64) -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     let geometry = conn.get_geometry(window)?.reply()?;
-    let cursor = conn.query_pointer(root)?.reply()?;
-    let mut changes = ConfigureWindowAux::new().stack_mode(StackMode::ABOVE);
+    let (x, y) = if activate {
+        let cursor = conn.query_pointer(root)?.reply()?;
+        (cursor.root_x, cursor.root_y)
+    } else {
+        (geometry.x, geometry.y)
+    };
+    let mut changes = ConfigureWindowAux::new();
     if let Ok(reply) = randr::get_monitors(&conn, root, true)?.reply()
         && let Some(m) = reply.monitors.iter().find(|m| {
-            let dx = i32::from(cursor.root_x) - i32::from(m.x);
-            let dy = i32::from(cursor.root_y) - i32::from(m.y);
+            let dx = i32::from(x) - i32::from(m.x);
+            let dy = i32::from(y) - i32::from(m.y);
             (0..i32::from(m.width)).contains(&dx) && (0..i32::from(m.height)).contains(&dy)
         })
     {
         changes = changes
             .x(i32::from(m.x) + i32::from(m.width.saturating_sub(geometry.width)) / 2)
-            .y(i32::from(m.y) + i32::from(m.height) / 4);
+            .y(i32::from(m.y) + i32::from(m.height.saturating_sub(geometry.height)) / 2);
+    } else {
+        let screen = &conn.setup().roots[screen];
+        changes = changes
+            .x(i32::from(screen.width_in_pixels.saturating_sub(geometry.width)) / 2)
+            .y(i32::from(screen.height_in_pixels.saturating_sub(geometry.height)) / 2);
+    }
+    if activate {
+        changes = changes.stack_mode(StackMode::ABOVE);
     }
     conn.configure_window(window, &changes)?.check()?;
+    if !activate {
+        return Ok(());
+    }
     conn.set_input_focus(InputFocus::POINTER_ROOT, window, x11rb::CURRENT_TIME)?
         .check()?;
     Ok(())
 }
 
 #[cfg(windows)]
-pub fn activate(raw: u64) -> Result<(), Box<dyn std::error::Error>> {
+pub fn position(raw: u64, activate: bool) -> Result<(), Box<dyn std::error::Error>> {
     use windows_sys::Win32::{
         Foundation::{HWND, POINT, RECT},
-        Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromPoint},
+        Graphics::Gdi::{
+            GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromPoint,
+            MonitorFromWindow,
+        },
         UI::WindowsAndMessaging::{
-            GetCursorPos, GetWindowRect, HWND_TOPMOST, SWP_ASYNCWINDOWPOS, SWP_NOSIZE,
-            SetForegroundWindow, SetWindowPos,
+            GetCursorPos, GetWindowRect, HWND_TOPMOST, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE,
+            SWP_NOSIZE, SWP_NOZORDER, SetForegroundWindow, SetWindowPos,
         },
     };
     let hwnd = raw as HWND;
@@ -116,23 +131,24 @@ pub fn activate(raw: u64) -> Result<(), Box<dyn std::error::Error>> {
         use windows_sys::Win32::Graphics::Dwm::{
             DWMSBT_TRANSIENTWINDOW, DWMWA_SYSTEMBACKDROP_TYPE, DwmSetWindowAttribute,
         };
-        let backdrop = DWMSBT_TRANSIENTWINDOW;
-        let _ = DwmSetWindowAttribute(
-            hwnd,
-            DWMWA_SYSTEMBACKDROP_TYPE as u32,
-            std::ptr::from_ref(&backdrop).cast(),
-            std::mem::size_of_val(&backdrop) as u32,
-        );
-        if GetCursorPos(&mut cursor) != 0
-            && GetWindowRect(hwnd, &mut rect) != 0
-            && GetMonitorInfoW(
-                MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST),
-                &mut info,
-            ) != 0
-        {
-            let r = info.rcWork;
+        if activate {
+            let backdrop = DWMSBT_TRANSIENTWINDOW;
+            let _ = DwmSetWindowAttribute(
+                hwnd,
+                DWMWA_SYSTEMBACKDROP_TYPE as u32,
+                std::ptr::from_ref(&backdrop).cast(),
+                std::mem::size_of_val(&backdrop) as u32,
+            );
+        }
+        let monitor = if activate && GetCursorPos(&mut cursor) != 0 {
+            MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST)
+        } else {
+            MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST)
+        };
+        if GetWindowRect(hwnd, &mut rect) != 0 && GetMonitorInfoW(monitor, &mut info) != 0 {
+            let r = info.rcMonitor;
             let x = r.left + (r.right - r.left - (rect.right - rect.left)) / 2;
-            let y = r.top + (r.bottom - r.top) / 4;
+            let y = r.top + (r.bottom - r.top - (rect.bottom - rect.top)) / 2;
             SetWindowPos(
                 hwnd,
                 HWND_TOPMOST,
@@ -140,10 +156,13 @@ pub fn activate(raw: u64) -> Result<(), Box<dyn std::error::Error>> {
                 y,
                 0,
                 0,
-                SWP_NOSIZE | SWP_ASYNCWINDOWPOS,
+                SWP_NOSIZE
+                    | SWP_ASYNCWINDOWPOS
+                    | SWP_NOACTIVATE
+                    | if activate { 0 } else { SWP_NOZORDER },
             );
         }
-        if SetForegroundWindow(hwnd) == 0 {
+        if activate && SetForegroundWindow(hwnd) == 0 {
             return Err(std::io::Error::other("foreground denied").into());
         }
     }

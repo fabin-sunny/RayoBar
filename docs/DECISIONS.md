@@ -75,10 +75,17 @@
 
 ## Visual design
 
-- Use the same folded R mark for the desktop icon, Windows shortcut and query field. The original transparent PNG lives in assets/icons. The embedded 64×64 RGBA copy uses iced's image-without-codecs feature and one shared handle. It avoids filesystem reads or PNG decoding while typing.
-- Draw the translucent tint, highlight and rim in a canvas behind the controls. A pointer-dependent reflection needs no animation loop. Request native blur opportunistically, with no screen capture. Keep body opacity high enough for command review on bright desktops.
+- The folded R remains the desktop and installer icon. A small line drawing identifies search in the launcher. Removing the image widget also removes the image decoding dependency from the default build.
+- Draw the translucent tint, highlight and rim in a canvas behind the controls. The fixed highlight needs no animation loop. Request native blur opportunistically, with no screen capture. Keep body opacity high enough for command review on bright desktops.
 
 ## Packaging verification
 
 - Use the GUI subsystem on Windows. Attach to an existing terminal for CLI output to avoid allocating a console at desktop login.
 - The level 3 Linux binary imported GLIBC_2.43 from the build machine and reached 20,173,616 bytes. Keep level 3 in Cargo.toml. For Linux distribution, link against the Debian 12 libc and libm interfaces and optimize the final crate and LTO for size. Check the versioned symbols before assembling packages.
+
+## Compact launcher
+
+- Open a 500 × 56 logical pixel input on each shortcut. Reserve the wider 680 pixel layout for controls such as metrics tabs and command review. Both runners read size from the same state. Leave first-run choices in Settings so the first shortcut works immediately.
+- Resolve system light and dark preferences into neutral palettes. Preserve explicit color and text for command risk.
+- Center the actual window on the active monitor. A layer surface with no anchors is centered by the compositor. On GNOME use a local XWayland popup when available and keep the portal shortcut. A native toplevel cannot require exact coordinates. Document the isolation tradeoff and opt-out.
+- Coalesce focus loss for 90 ms. A focus event or a later show invalidates a pending blur event. Escape cancels immediately.

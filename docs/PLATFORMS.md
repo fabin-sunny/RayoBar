@@ -10,7 +10,7 @@ Start `rayobar --hidden` once at sign-in, then bind `rayobar toggle` using an ab
 
 - Windows 10/11 — check Alt+Space conflicts, foreground focus after every reopen, moving between monitors at different scales and absence from the taskbar. Verify a second launch shows the same window.
 - X11 — check Ctrl+Space, keyboard input, Esc, a second toggle and placement on the pointer monitor.
-- GNOME Wayland — test accepting and declining GlobalShortcuts. For fallback, set a custom shortcut in Keyboard settings to run `rayobar toggle`. Placement, stacking and activation of a regular toplevel remain compositor-controlled.
+- GNOME Wayland — test accepting and declining GlobalShortcuts. For fallback, set a custom shortcut in Keyboard settings to run `rayobar toggle`. Check the selected window backend with `rayobar doctor`.
 - KDE Wayland — try the portal grant and a custom command in Shortcuts. Check the optional overlay with `cargo run --features wayland-layershell -- doctor` and then run without doctor.
 - Sway — add `bindsym Ctrl+space exec rayobar toggle` to the compositor config if needed.
 - Hyprland — use `bind = CTRL, SPACE, exec, rayobar toggle` in a hyprlang config if needed.
@@ -71,6 +71,21 @@ runtime. The packager rejects imports newer than glibc 2.36. Normal
   artifacts on a v-prefixed tag. Review changed upstream AppImage tool
   digests before replacing the pinned values. Binaries are unsigned.
 
+## Centering and focus
+
+The shortcut and `rayobar toggle` open a fresh, centered 500 × 56 field.
+Try opening Metrics, pressing Escape, then using the shortcut again. The
+field should be empty. Try the same sequence after opening Settings. Clicking
+another window dismisses the bar when hide-on-blur is enabled.
+
+On Windows and X11, the bar opens on the pointer monitor. A supported
+layer-shell compositor centers the overlay. On GNOME Wayland, RayoBar uses
+a local XWayland display when available so the popup can set its position.
+The GlobalShortcuts portal still handles the shortcut. Other X11 clients
+on the same display may be able to observe input. To keep native Wayland
+isolation, launch with `RAYOBAR_NATIVE_WAYLAND=1 rayobar`. Native Wayland
+toplevel placement, stacking and focus are controlled by the compositor.
+
 ## Glass and transparency
 
 System, light and dark themes share a transparent surface. RayoBar requests
@@ -80,6 +95,6 @@ graphics driver and accessibility settings. The layer-shell view uses the
 painted glass without requesting compositor blur. X11 needs a compositing
 manager for the desktop to show through. RayoBar never reads desktop pixels.
 
-Check both [light](screenshots/light.png) and [dark](screenshots/launcher.png)
+Check both [light](screenshots/light.png) and [dark](screenshots/compact.png)
 themes over a busy window. Verify the edges stay transparent, the command
 risk labels remain legible and Escape dismisses all input regions.

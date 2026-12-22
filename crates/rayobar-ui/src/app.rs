@@ -9,6 +9,10 @@ use std::sync::Arc;
 
 use rayobar_metrics::{Monitor, Panel, Snapshot, history::History};
 
+pub(crate) const INPUT_HEIGHT: f32 = 56.;
+pub(crate) const ROW_HEIGHT: f32 = 48.;
+const COMPACT_WIDTH: f32 = 500.;
+
 pub struct Bar {
     pub trim_minutes: u32,
     pub epoch: u64,
@@ -28,6 +32,8 @@ pub struct Bar {
     pub query: String,
     pub visible: bool,
     hide_on_blur: bool,
+    theme_choice: rayobar_core::config::Theme,
+    system_mode: iced::theme::Mode,
     pub theme: Option<iced::Theme>,
 }
 
@@ -40,6 +46,7 @@ pub enum Effect {
     Hide,
     Quit,
     Focus,
+    CheckBlur(u64),
     None,
 }
 
@@ -64,23 +71,32 @@ impl Bar {
             hint: false,
             visible: false,
             hide_on_blur: options.hide_on_blur,
-            theme: crate::theme::selected(options.theme),
+            theme_choice: options.theme,
+            system_mode: iced::theme::Mode::None,
+            theme: crate::theme::selected(options.theme, iced::theme::Mode::None),
         }
     }
 
-    pub fn height(&self) -> f32 {
-        if self.query == "/settings" || self.metrics() || self.flow.active() {
-            return 510.;
+    pub(crate) fn apply_theme(&mut self, choice: rayobar_core::config::Theme) {
+        self.theme_choice = choice;
+        self.theme = crate::theme::selected(choice, self.system_mode);
+    }
+    /// A hidden resident can receive watcher notices and late replies. Neither
+    /// should change the geometry of the next empty bar.
+    pub fn size(&self) -> iced::Size {
+        if self.visible && (self.query == "/settings" || self.metrics() || self.flow.active()) {
+            return iced::Size::new(680., INPUT_HEIGHT + 420. + 16.);
         }
-        72. + if self.hits.is_empty() {
-            if self.status.is_some() || self.hint {
-                38.
-            } else {
-                0.
-            }
+        let extra = if !self.visible || self.query.trim().is_empty() {
+            0.
+        } else if !self.hits.is_empty() {
+            ROW_HEIGHT * self.hits.len() as f32 + 38.
+        } else if self.status.is_some() || self.hint {
+            38.
         } else {
-            self.hits.len() as f32 * 54. + 36.
-        }
+            0.
+        };
+        iced::Size::new(COMPACT_WIDTH, INPUT_HEIGHT + extra)
     }
 
     fn input(&mut self, value: String) {
@@ -127,6 +143,12 @@ impl Bar {
     }
     fn transition(&mut self, message: Message) -> Effect {
         match message {
+            Message::SystemTheme(mode) => {
+                self.system_mode = mode;
+                self.apply_theme(self.theme_choice);
+                Effect::None
+            }
+            Message::Resized => Effect::None,
             Message::Prefs(e) => crate::settings::update(self, e),
             Message::Review(id, event) if self.visible && id == self.flow.id => {
                 self.flow.update(event)
@@ -258,20 +280,33 @@ impl Bar {
                     s.resume();
                 }
                 self.trimmed = false;
-                if let Intent::Show(Some(mode)) = intent {
-                    self.input(mode.prefix().into());
+                match intent {
+                    Intent::Toggle => self.input(String::new()),
+                    Intent::Show(Some(mode)) => self.input(mode.prefix().into()),
+                    _ => {}
                 }
                 self.visible = true;
                 Effect::Show
             }
-            Message::Blur if !self.hide_on_blur => Effect::None,
-            Message::Blur | Message::Hide if self.visible => {
+            // Mapping a centered window under the pointer can send an initial
+            // focus-out/focus-in pair. Only act on a sustained loss of focus.
+            Message::Blur if self.visible && self.hide_on_blur => {
+                self.epoch = self.epoch.wrapping_add(1);
+                Effect::CheckBlur(self.epoch)
+            }
+            Message::BlurElapsed(epoch) if self.visible && epoch == self.epoch => {
+                self.transition(Message::Hide)
+            }
+            Message::Hide if self.visible => {
                 self.visible = false;
                 self.hint = false;
                 self.input(Mode::detect(&self.query).prefix().into());
                 Effect::Hide
             }
-            Message::Focus if self.visible => Effect::Focus,
+            Message::Focus if self.visible => {
+                self.epoch = self.epoch.wrapping_add(1);
+                Effect::Focus
+            }
             Message::Cycle(reverse) => {
                 let modes = [
                     Mode::Search,
@@ -303,13 +338,71 @@ mod tests {
     use super::*;
     use rayobar_core::config::Config;
     #[test]
-    fn toggle_remembers_mode_without_prompt() {
+    fn initial_blur_is_cancelled_by_focus_and_later_blur_hides() {
         let mut state = Bar::new(&Config::parse("").unwrap().general);
         let toggle = Message::Remote(Intent::Toggle);
-        assert_eq!(state.update(toggle.clone()), Effect::Show);
-        state.update(Message::Edit("? private query".into()));
-        assert_eq!(state.update(toggle), Effect::Hide);
-        assert_eq!(state.query, "? ");
-        assert_eq!(state.update(Message::Blur), Effect::None);
+        state.update(toggle.clone());
+        let Effect::CheckBlur(initial) = state.update(Message::Blur) else {
+            panic!()
+        };
+        state.update(Message::Focus);
+        assert_eq!(state.update(Message::BlurElapsed(initial)), Effect::None);
+        assert!(state.visible);
+        let Effect::CheckBlur(later) = state.update(Message::Blur) else {
+            panic!()
+        };
+        assert_eq!(state.update(Message::BlurElapsed(later)), Effect::Hide);
+        state.update(toggle);
+        assert_eq!(state.update(Message::BlurElapsed(later)), Effect::None);
+        assert!(state.visible);
+    }
+
+    #[test]
+    fn shortcut_opens_a_fresh_compact_bar_from_every_mode() {
+        let mut state = Bar::new(&Config::parse("").unwrap().general);
+        let toggle = Message::Remote(Intent::Toggle);
+        let compact = iced::Size::new(500., 56.);
+        for query in [
+            "/sys",
+            "/settings",
+            "> list",
+            "? private query",
+            "/explain why",
+            "file",
+        ] {
+            assert_eq!(state.update(toggle.clone()), Effect::Show);
+            assert_eq!(state.query, "");
+            assert_eq!(state.size(), compact);
+            state.update(Message::Search(Update::WatchLimit));
+            assert_eq!(state.size(), compact);
+            state.update(Message::Edit(query.into()));
+            if query == "/sys" || query == "/settings" {
+                assert_eq!(state.size(), iced::Size::new(680., 492.));
+            }
+            assert_eq!(state.update(toggle.clone()), Effect::Hide);
+            assert_eq!(state.size(), compact);
+            assert_eq!(state.update(Message::Blur), Effect::None);
+        }
+    }
+
+    #[test]
+    fn explicit_modes_and_clearing_the_query_resize_the_bar() {
+        let mut state = Bar::new(&Config::parse("").unwrap().general);
+        state.update(Message::Remote(Intent::Show(Some(Mode::Metrics))));
+        assert!(state.metrics());
+        state.update(Message::Edit("file".into()));
+        state.update(Message::Search(Update::Results {
+            query: "file".into(),
+            hits: vec![Hit {
+                name: "file".into(),
+                path: "/tmp/file".into(),
+                kind: rayobar_search::Kind::File,
+                score: 0,
+            }],
+            complete: true,
+        }));
+        assert_eq!(state.size(), iced::Size::new(500., 142.));
+        state.update(Message::Edit(String::new()));
+        assert_eq!(state.size(), iced::Size::new(500., 56.));
     }
 }

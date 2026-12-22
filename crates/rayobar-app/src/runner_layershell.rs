@@ -48,8 +48,10 @@ fn update(s: &mut State, event: Event) -> Task<Event> {
     let Event::Ui(message) = event else {
         return Task::none();
     };
-    let previous = s.bar.height();
+    let previous = s.bar.size();
     let effect = s.bar.update(message);
+    let current = s.bar.size();
+    let size = (current.width as u32, current.height as u32);
     let timer = if effect == Effect::Hide {
         runtime::idle(&s.bar).map(Event::Ui)
     } else {
@@ -63,9 +65,9 @@ fn update(s: &mut State, event: Event) -> Task<Event> {
         Effect::Show if s.surface.is_none() => {
             let (id, task) = Event::layershell_open(NewLayerShellSettings {
                 layer: Layer::Overlay,
-                anchor: Anchor::Top,
-                size: Some((680, s.bar.height() as u32)),
-                margin: Some((180, 0, 0, 0)),
+                anchor: Anchor::empty(),
+                size: Some(size),
+                margin: None,
                 keyboard_interactivity: KeyboardInteractivity::OnDemand,
                 ..Default::default()
             });
@@ -77,19 +79,14 @@ fn update(s: &mut State, event: Event) -> Task<Event> {
             .take()
             .map_or_else(Task::none, |id| Task::done(Event::RemoveWindow(id))),
         Effect::Show | Effect::Focus => runtime::focus(),
+        Effect::CheckBlur(epoch) => runtime::check_blur(epoch).map(Event::Ui),
         Effect::None => Task::none(),
     };
     let task = Task::batch([task, timer]);
-    if previous != s.bar.height()
+    if previous != current
         && let Some(id) = s.surface
     {
-        return Task::batch([
-            task,
-            Task::done(Event::SizeChange {
-                id,
-                size: (680, s.bar.height() as u32),
-            }),
-        ]);
+        return Task::batch([task, Task::done(Event::SizeChange { id, size })]);
     }
     task
 }

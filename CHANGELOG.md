@@ -11,3 +11,4 @@
 - P8 adds idle trimming, X11 wakeup improvements and optional content and NTFS indexing.
 - P9 adds permissioned MCP calls, packaging scripts and a tag release workflow.
 - Add a folded glass R logo, translucent surfaces, reflective edges, themed result rows, shortcut hints and color-coded system charts.
+- Center a compact monochrome glass search field on shortcut launch. Keep setup in Settings and preserve warning colors in command review.
