@@ -15,7 +15,7 @@ Start `rayobar --hidden` once at sign-in, then bind `rayobar toggle` using an ab
 - Sway — add `bindsym Ctrl+space exec rayobar toggle` to the compositor config if needed.
 - Hyprland — use `bind = CTRL, SPACE, exec, rayobar toggle` in a hyprlang config if needed.
 - On KDE, Sway and Hyprland with layer-shell support, verify overlay stacking, on-demand keyboard input and no leftover input region after Escape. Some compositors require a click for on-demand focus.
-- For the future Windows helper, check UAC occurs only after explicit opt-in and only for the helper.
+- For the optional Windows helper, check UAC occurs only after explicit opt-in and only for the helper.
 
 ## Search checks
 
@@ -47,3 +47,23 @@ existing journal. The helper checks it twice and reads changes during MFT
 enumeration. The underlying library's iterator may recreate the journal if
 another administrator removes it between the last check and iterator setup.
 Do not run during volume maintenance.
+
+## Packaging and release checks
+
+Run `cargo xtask package` from the repository root with the default target
+directory. Outputs go in `dist/`. The Linux x86-64 script requires cargo-deb,
+tar, squashfs-tools and the upstream appimagetool AppImage on PATH as
+`appimagetool` or in APPIMAGETOOL. Set APPIMAGE_RUNTIME to an absolute path
+to a type 2 x86-64 runtime for offline assembly. Local Linux packages depend
+on the build host's glibc. Build on the oldest distribution you support.
+
+- Open each Linux format, check `--help` and verify one resident handles a
+  second launch. The Debian package installs the optional user service.
+  Choose either the app login switch or `systemctl --user enable --now rayobar.service`.
+  The latter expects /usr/bin/rayobar and a graphical user session.
+- On Windows install NSIS 3. Quit the resident before upgrading. Test the
+  optional login component, launch from Start, sign out and back in, and
+  uninstall. Confirm the account's settings and data survive removal.
+- The tag workflow packages both systems and publishes checksums and
+  artifacts on a v-prefixed tag. Review changed upstream AppImage tool
+  digests before replacing the pinned values. Binaries are unsigned.

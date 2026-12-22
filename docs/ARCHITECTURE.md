@@ -26,3 +26,8 @@ carry a move-only Approval. Only the UI review branch can create these jobs.
 The worker serializes operations and waits for group cleanup before shutdown.
 Cloud previews use a different channel from execution approval. They expire
 when the request is dropped. No shell invocation crosses the IPC socket.
+
+The MCP client accepts generic async streams. The UI can request an inspection
+and advance the displayed permission stage. The worker serializes grant writes
+and verifies the manifest again before producing a single-use Authorized value.
+Only rayobar-exec spawns the program. Tool responses end at a text view.

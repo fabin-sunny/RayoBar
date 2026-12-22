@@ -1,5 +1,6 @@
 [package]
 name = "rayobar-app"
+description = "Keyboard launcher for local search, system metrics and reviewed command plans"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -14,6 +15,7 @@ name = "rayobar"
 path = "src/main.rs"
 
 [dependencies]
+rayobar-mcp.workspace = true
 toml.workspace=true
 rayobar-web.workspace=true
 rayobar-ai.workspace=true
@@ -39,3 +41,18 @@ wayland-layershell = ["dep:iced_layershell", "rayobar-platform/wayland-layershel
 
 [target.'cfg(target_os = "linux")'.dependencies]
 iced_layershell = { version = "0.19", optional = true }
+
+[package.metadata.deb]
+name = "rayobar"
+maintainer = "RayoBar contributors"
+section = "utils"
+priority = "optional"
+depends = "libc6, libgcc-s1, libxkbcommon0, libwayland-client0, libx11-6, libxcb1"
+assets = [
+    ["../../assets/icons/rayobar.svg", "usr/share/icons/hicolor/scalable/apps/rayobar.svg", "644"],
+    ["target/release/rayobar", "usr/bin/rayobar", "755"],
+    ["../../packaging/linux/rayobar.desktop", "usr/share/applications/rayobar.desktop", "644"],
+    ["../../packaging/linux/rayobar.service", "usr/lib/systemd/user/rayobar.service", "644"],
+    ["../../LICENSE-MIT", "usr/share/doc/rayobar/LICENSE-MIT", "644"],
+    ["../../LICENSE-APACHE", "usr/share/doc/rayobar/LICENSE-APACHE", "644"],
+]

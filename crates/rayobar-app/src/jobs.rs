@@ -48,6 +48,7 @@ pub fn start(
         },
     };
     let path = paths.config.clone();
+    let manifests = extension_paths(config, paths);
     let shortcut = config.general.hotkey.clone();
     let mut login = config.general.start_on_login;
     if !path.exists() && !config.ai.offline {
@@ -59,42 +60,103 @@ pub fn start(
             }
         });
     }
-    rt.spawn(async move{
-        while let Some(Job{id,work,cancel})=rx.recv().await{
-            let emit=|e|{let _=reply.send(Message::Review(id,e));};
-            let event=match work{
-                Work::Save(draft)=>{
-                    let file=path.clone();
-                    let key=shortcut.clone();
-                    let result=tokio::task::spawn_blocking(move||crate::settings::save(*draft,&file,&key,login)).await.unwrap_or_else(|_|Err("Settings worker failed".into()));
-                    if let Ok(config)=&result{
-                        worker.ai=config.ai.clone();
-                        worker.runner.enabled=worker.ai.commands_enabled;
-                        worker.web=config.web.clone();
-                        worker.cache=Default::default();
-                        login=config.general.start_on_login;
+    let consume = async move {
+        while let Some(Job { id, work, cancel }) = rx.recv().await {
+            let emit = |e| {
+                let _ = reply.send(Message::Review(id, e));
+            };
+            let event = match work {
+                Work::Inspect(input) => {
+                    let paths = manifests.clone();
+                    let data = worker.runner.data.clone();
+                    match tokio::task::spawn_blocking(move || {
+                        rayobar_mcp::Request::inspect(&paths, &data, &input)
+                    })
+                    .await
+                    {
+                        Ok(Ok(r)) => Event::Permission(Arc::new(r)),
+                        Ok(Err(e)) => Event::Error(e.to_string()),
+                        Err(_) => Event::Error("Extension worker failed".into()),
                     }
-                    let _=reply.send(Message::Prefs(rayobar_ui::settings::Edit::Saved(result.map(Arc::new))));
-                    continue
                 }
-                Work::Shutdown=>{let _=reply.send(Message::Stopped);break},
-                Work::Ask(mode,prompt)=>{
-                    let ui=reply.clone();
-                    let net=Network::new(&worker.ai,worker.runner.home.clone(),Box::new(move|s,tx|{let _=ui.send(Message::Review(id,Event::Payload(s,tx)));}));
-                    tokio::select!{biased; _=cancel=>continue, result=worker.ask(mode,prompt,&net)=>result.unwrap_or_else(|e|Event::Error(e.to_string()))}
+                Work::Extension(request) => {
+                    if worker.ai.offline {
+                        Event::Error("Extensions are disabled while offline".into())
+                    } else {
+                        extension(
+                            request,
+                            manifests.clone(),
+                            worker.runner.data.clone(),
+                            cancel,
+                        )
+                        .await
+                        .unwrap_or_else(|e| Event::Error(e.to_string()))
+                    }
                 }
-                Work::Run(review,token)=>{
-                    match worker.runner.run((*review).clone(),Some(token),cancel,|err,bytes|{
-                        let prefix=if err{"[stderr] "}else{""};emit(Event::Chunk(format!("{prefix}{}",String::from_utf8_lossy(bytes))));
-                    }).await{
-                        Ok(r)=>Event::Finished(r.code==Some(0),format!("Exit {}   {} {}",r.code.map_or("signal".into(),|c|c.to_string()),if r.truncated{"Output capped"}else{""},r.undo.unwrap_or_default())),
-                        Err(e)=>Event::Error(e.to_string())
+                Work::Save(draft) => {
+                    let file = path.clone();
+                    let key = shortcut.clone();
+                    let result = tokio::task::spawn_blocking(move || {
+                        crate::settings::save(*draft, &file, &key, login)
+                    })
+                    .await
+                    .unwrap_or_else(|_| Err("Settings worker failed".into()));
+                    if let Ok(config) = &result {
+                        worker.ai = config.ai.clone();
+                        worker.runner.enabled = worker.ai.commands_enabled;
+                        worker.web = config.web.clone();
+                        worker.cache = Default::default();
+                        login = config.general.start_on_login;
+                    }
+                    let _ = reply.send(Message::Prefs(rayobar_ui::settings::Edit::Saved(
+                        result.map(Arc::new),
+                    )));
+                    continue;
+                }
+                Work::Shutdown => {
+                    let _ = reply.send(Message::Stopped);
+                    break;
+                }
+                Work::Ask(mode, prompt) => {
+                    let ui = reply.clone();
+                    let net = Network::new(
+                        &worker.ai,
+                        worker.runner.home.clone(),
+                        Box::new(move |s, tx| {
+                            let _ = ui.send(Message::Review(id, Event::Payload(s, tx)));
+                        }),
+                    );
+                    tokio::select! {biased; _=cancel=>continue, result=worker.ask(mode,prompt,&net)=>result.unwrap_or_else(|e|Event::Error(e.to_string()))}
+                }
+                Work::Run(review, token) => {
+                    match worker
+                        .runner
+                        .run((*review).clone(), Some(token), cancel, |err, bytes| {
+                            let prefix = if err { "[stderr] " } else { "" };
+                            emit(Event::Chunk(format!(
+                                "{prefix}{}",
+                                String::from_utf8_lossy(bytes)
+                            )));
+                        })
+                        .await
+                    {
+                        Ok(r) => Event::Finished(
+                            r.code == Some(0),
+                            format!(
+                                "Exit {}   {} {}",
+                                r.code.map_or("signal".into(), |c| c.to_string()),
+                                if r.truncated { "Output capped" } else { "" },
+                                r.undo.unwrap_or_default()
+                            ),
+                        ),
+                        Err(e) => Event::Error(e.to_string()),
                     }
                 }
             };
             emit(event);
         }
-    });
+    };
+    rt.spawn(consume);
     Ok((tx, events))
 }
 impl Worker {
@@ -190,4 +252,52 @@ impl Worker {
             None => Event::Planned(Arc::new(review)),
         })
     }
+}
+
+use std::path::PathBuf;
+pub fn extension_paths(config: &Config, paths: &Paths) -> Vec<PathBuf> {
+    config
+        .extensions
+        .list
+        .iter()
+        .map(|p| paths.config.with_file_name(p))
+        .collect()
+}
+
+/// Grant writes and executable hashing run on the blocking pool. Audit names
+/// and outcomes only. Arguments and tool output can contain private records.
+async fn extension(
+    request: Arc<rayobar_mcp::Request>,
+    paths: Vec<PathBuf>,
+    data: PathBuf,
+    cancel: tokio::sync::oneshot::Receiver<()>,
+) -> anyhow::Result<Event> {
+    use rayobar_mcp::Stage;
+    let log = |event: &'static str| {
+        let dir = data.clone();
+        let value = serde_json::json!({"mcp":request.name(),"tool":request.tool(),"event":event,"server_id":&request.fingerprint()[..16]});
+        tokio::task::spawn_blocking(move || rayobar_exec::audit::append(&dir, value))
+    };
+    let r = (*request).clone();
+    let root = data.clone();
+    if r.stage() != Stage::Invoke {
+        log(if r.stage() == Stage::Extension {
+            "trust extension click"
+        } else {
+            "allow tool click"
+        })
+        .await??;
+        let next = tokio::task::spawn_blocking(move || r.grant_click(&paths, &root)).await??;
+        return Ok(Event::Permission(Arc::new(next)));
+    }
+    log("invoke requested").await??;
+    let verified = tokio::task::spawn_blocking(move || r.invoke_click(&paths, &root)).await??;
+    let result = rayobar_exec::extension::invoke(verified, cancel).await;
+    log(if result.is_ok() {
+        "response received"
+    } else {
+        "failed or cancelled"
+    })
+    .await??;
+    Ok(Event::ToolOutput(result?))
 }

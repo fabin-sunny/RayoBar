@@ -1,0 +1,66 @@
+name: Package RayoBar
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show
+      - run: cargo fetch --locked
+      - run: cargo test --locked --offline --workspace
+      - if: runner.os == 'Windows'
+        run: choco install nsis --yes --no-progress
+      - if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y squashfs-tools
+          curl -fLsS -o cargo-deb.deb https://github.com/kornelski/cargo-deb/releases/download/v3.8.0/cargo-deb_3.8.0-1_amd64.deb
+          curl -fLsS -o appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          curl -fLsS -o runtime https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-x86_64
+          sha256sum --check <<'SUMS'
+          c6bd0a4affaa232814cc615b2597457f1d44fdfe1c8ebd643f3a491a1f244040  cargo-deb.deb
+          e8c1169c4af66c3184d7ee110713d4be04befe671fa358e2c1591ee840553b03  appimagetool
+          617aa77314d57c8b8e4fae9c3f0b35af7b30d5529cb69e98f64f92510ed98a46  runtime
+          SUMS
+          sudo dpkg -i cargo-deb.deb
+          chmod +x appimagetool
+          echo "APPIMAGETOOL=$PWD/appimagetool" >> "$GITHUB_ENV"
+          echo "APPIMAGE_RUNTIME=$PWD/runtime" >> "$GITHUB_ENV"
+      - run: cargo xtask package
+      - if: runner.os == 'Linux'
+        run: |
+          dist/RayoBar-x86_64.AppImage --appimage-extract-and-run --help
+          dpkg-deb --contents dist/rayobar_amd64.deb
+          tar tzf dist/RayoBar-linux-x86_64.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RayoBar-${{ runner.os }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    needs: package
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: RayoBar-*
+          merge-multiple: true
+          path: dist
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          sha256sum * > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes ./*

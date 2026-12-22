@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=RayoBar
+Comment=Search files, launch apps and inspect system activity
+Exec=rayobar
+Icon=rayobar
+Terminal=false
+Categories=Utility;
+StartupNotify=false

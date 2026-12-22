@@ -75,7 +75,7 @@ fn command(shell: Shell, raw: &str) -> Result<Command, Error> {
     Ok(cmd)
 }
 
-struct Child(AsyncGroupChild);
+pub(crate) struct Child(pub(crate) AsyncGroupChild);
 impl Drop for Child {
     fn drop(&mut self) {
         if self.0.id().is_some() {

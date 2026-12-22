@@ -27,13 +27,24 @@ fn main() -> ExitCode {
             }
             c
         }
+        Some("package") => {
+            #[cfg(windows)]
+            let mut c = Command::new("powershell.exe");
+            #[cfg(windows)]
+            c.args(["-NoProfile", "-File", "packaging/windows/package.ps1"]);
+            #[cfg(not(windows))]
+            let mut c = Command::new("bash");
+            #[cfg(not(windows))]
+            c.arg("packaging/linux/package.sh");
+            c
+        }
         Some("bench") => {
             let mut c = Command::new("cargo");
             c.args(["bench", "--locked", "-p", "rayobar-bench"]);
             c
         }
         _ => {
-            eprintln!("cargo xtask measure-rss [PID] | bench");
+            eprintln!("cargo xtask measure-rss [PID] | bench | package");
             return ExitCode::FAILURE;
         }
     };

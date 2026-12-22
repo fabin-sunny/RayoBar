@@ -4480,6 +4480,7 @@ dependencies = [
  "rayobar-ai",
  "rayobar-core",
  "rayobar-exec",
+ "rayobar-mcp",
  "rayobar-metrics",
  "rayobar-platform",
  "rayobar-search",
@@ -4524,6 +4525,7 @@ dependencies = [
  "command-group",
  "opener",
  "proptest",
+ "rayobar-mcp",
  "regex",
  "schemars",
  "serde",
@@ -4549,6 +4551,15 @@ dependencies = [
 [[package]]
 name = "rayobar-mcp"
 version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "toml",
+]
 
 [[package]]
 name = "rayobar-metrics"
@@ -4614,6 +4625,7 @@ dependencies = [
  "iced",
  "rayobar-core",
  "rayobar-exec",
+ "rayobar-mcp",
  "rayobar-metrics",
  "rayobar-search",
  "rayobar-web",

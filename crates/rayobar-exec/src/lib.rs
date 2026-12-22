@@ -4,6 +4,7 @@ pub mod approval;
 pub mod audit;
 pub mod desktop;
 mod env_scrub;
+pub mod extension;
 pub mod limits;
 pub mod parse;
 pub mod plan;

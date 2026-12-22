@@ -14,6 +14,8 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - run: cargo test --locked --offline --workspace
+      - run: cargo clippy --locked -p rayobar-search --all-targets --features content -- -D warnings
+      - run: cargo test --locked --offline -p rayobar-search --features content
       - if: runner.os == 'Linux'
         run: cargo clippy --locked --workspace --all-targets --features rayobar-app/wayland-layershell -- -D warnings
       - uses: taiki-e/install-action@v2

@@ -4,3 +4,9 @@
 - P1 adds the resident bar, native hotkeys, optional Wayland overlay and IPC controls.
 - P2 adds application discovery, watched filename indexing, fuzzy results and desktop actions.
 - P3 adds live metrics, process sorting, sensor adapters and 60-sample history.
+- P4 adds local risk classification, explicit approvals, provider previews and an audited command runner.
+- P5 adds web provider failover, cached results and validated source numbers.
+- P6 adds read-only system tools and reviewed process termination.
+- P7 adds onboarding, settings, credential storage, themes and alerts.
+- P8 adds idle trimming, X11 wakeup improvements and optional content and NTFS indexing.
+- P9 adds permissioned MCP calls, packaging scripts and a tag release workflow.

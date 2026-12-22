@@ -3,6 +3,21 @@
 use std::io;
 pub fn configure(enabled: bool) -> io::Result<()> {
     let path = std::env::current_exe()?;
+    // AppImage mounts are ephemeral. Only use its outer location when this
+    // process is actually running from the advertised mount.
+    #[cfg(target_os = "linux")]
+    let path = match (std::env::var_os("APPDIR"), std::env::var_os("APPIMAGE")) {
+        (Some(dir), Some(image))
+            if enabled && path == std::path::PathBuf::from(&dir).join("usr/bin/rayobar") =>
+        {
+            let image = std::path::PathBuf::from(image);
+            if !image.is_absolute() || !image.is_file() {
+                return Err(io::ErrorKind::InvalidInput.into());
+            }
+            image
+        }
+        _ => path,
+    };
     let exe = path.to_str().ok_or(io::ErrorKind::InvalidInput)?;
     if exe.contains(['\n', '\r', '"']) {
         return Err(io::ErrorKind::InvalidInput.into());

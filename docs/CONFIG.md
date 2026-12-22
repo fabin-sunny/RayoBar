@@ -85,3 +85,33 @@ time to enumerate. Use small, trusted folders without credentials.
 A build with `--features gpu` includes both graphics backends.
 `general.renderer` accepts auto, cpu or gpu. Auto uses tiny-skia unless
 ICED_BACKEND is set. A CPU-only build reports a clear error for gpu.
+
+## Local MCP extensions
+
+Build a harmless test server with `cargo build -p rayobar-mcp --example echo`.
+In your config add the following table, then create `echo.toml` alongside it.
+
+```toml
+[extensions]
+list = ["echo.toml"]
+```
+
+```toml
+name = "sample"
+executable = "/absolute/path/to/RayoBar/target/debug/examples/echo"
+args = []
+tools = ["echo"]
+```
+
+Use an absolute .exe path on Windows, with TOML single quotes around a
+backslash path. Only use trusted, self-contained programs. Run
+`rayobar config check`, restart, and enter `/mcp sample echo {"note":"hello"}`.
+Review the executable and arguments. Click **Trust extension**, **Allow tool**
+and **Invoke once**. Each future call still requires **Invoke once**. A new
+tool requires a separate grant. Removing `mcp-grants.json` from the data
+directory revokes all grants. Quit the bar before editing permissions.
+
+Manifests are limited to 64 KiB. Names use ASCII letters, numbers, dots,
+underscores or hyphens. Arguments must form a JSON object of up to 8 KiB.
+The server must support the 2025-11-25 MCP tools protocol over stdio.
+Offline mode disables invocation. No tool is exposed to the model.

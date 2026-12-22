@@ -45,6 +45,7 @@ fn main() -> Result<()> {
     let session = Session::detect();
     let show = match action {
         Action::Check => {
+            rayobar_mcp::manifest::validate(&jobs::extension_paths(&config, &paths))?;
             settings::validate(&config).map_err(anyhow::Error::msg)?;
             rayobar_exec::policy::Policy::load(
                 &paths.config.with_file_name(&config.exec.policy_file),

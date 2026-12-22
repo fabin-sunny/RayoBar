@@ -88,3 +88,12 @@
 5. A RAM index avoids persisting extracted text.
 6. A Windows-only binary isolates the privilege boundary from the GUI.
 7. End-to-end timing includes scheduling, IPC or input and display work that microbenchmarks omit.
+
+## P9 · Extensions and delivery
+
+1. Generic AsyncRead and AsyncWrite let pipes and in-memory tests share a protocol.
+2. A bounded reader limits allocation before Serde parses a message.
+3. A BTreeMap of tool sets separates server trust from each tool grant.
+4. A private field prevents callers from constructing an Authorized request directly.
+5. Moving that value into the process runner prevents accidental reuse.
+6. The xtask binary selects platform packaging commands at compile time.

@@ -97,6 +97,7 @@ impl Bar {
         self.status = None;
         let local = self.visible
             && self.query != "/settings"
+            && !self.query.starts_with("/mcp ")
             && Mode::detect(&self.query) == Mode::Search
             && !self.query.trim().is_empty();
         if let Some(engine) = &self.search {
@@ -129,6 +130,10 @@ impl Bar {
             Message::Prefs(e) => crate::settings::update(self, e),
             Message::Review(id, event) if self.visible && id == self.flow.id => {
                 self.flow.update(event)
+            }
+            Message::Activate(Action::Open) if self.visible && self.query.starts_with("/mcp ") => {
+                self.flow.submit(Mode::Search, self.query[5..].trim());
+                Effect::None
             }
             Message::Activate(Action::Open)
                 if self.visible

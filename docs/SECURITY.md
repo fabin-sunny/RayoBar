@@ -42,3 +42,20 @@ Process names and tool output are untrusted, including instructions embedded
 in names. Treat the explanation as a suggestion. A proposal from any tool
 loop must pass the same limits, policy and approval as command mode. PID reuse
 is possible. Verify the process before confirming a termination request.
+
+## Extension trust
+
+An MCP grant allows a **native program with your account permissions**.
+It may access files and the network independently of the bar's provider
+controls. Verify the binary, its dependencies and all fixed arguments.
+Avoid script interpreters, untrusted search paths and writable plugins.
+The fingerprint covers manifest bytes, canonical executable path and file
+contents. It cannot protect dependent files, local tampering with grants,
+or replacement between verification and process creation.
+
+Only an explicit UI invocation sends arguments over stdin. Each process
+gets a reduced environment, a 15-second conversation and a 128 KiB line
+limit. The client rejects server requests and discards unsupported content.
+It labels returned text untrusted. It never inserts that text into the
+launcher, planner or command runner. The audit chain records the extension
+and tool names, fingerprint prefix, consent clicks and call outcomes.

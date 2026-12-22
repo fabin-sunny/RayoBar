@@ -11,6 +11,7 @@ rust-version = "1.95"
 license = "MIT OR Apache-2.0"
 
 [workspace.dependencies]
+rayobar-mcp = { version = "0.1.0", path = "crates/rayobar-mcp" }
 iced = { version = "0.14", default-features = false, features = ["tiny-skia", "x11", "wayland", "tokio", "canvas", "advanced-shaping", "linux-theme-detection", "crisp"] }
 tokio = { version = "1", features = ["rt", "sync", "time", "io-util", "net"] }
 tracing = "0.1"

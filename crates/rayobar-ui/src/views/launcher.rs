@@ -16,6 +16,8 @@ pub fn style(theme: &Theme) -> theme::Style {
 pub fn view(bar: &Bar) -> Element<'_, Message> {
     let label = if bar.query == "/settings" {
         "Settings"
+    } else if bar.query.starts_with("/mcp ") {
+        "Extension"
     } else {
         match Mode::detect(&bar.query) {
             Mode::Search => "RayoBar",

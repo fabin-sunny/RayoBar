@@ -12,6 +12,8 @@ use std::sync::Arc;
 use tokio::sync::{mpsc, oneshot};
 
 pub enum Work {
+    Inspect(String),
+    Extension(Arc<rayobar_mcp::Request>),
     Save(Box<crate::settings::Draft>),
     Shutdown,
     Ask(Mode, String),
@@ -24,6 +26,9 @@ pub struct Job {
 }
 #[derive(Debug, Clone)]
 pub enum Event {
+    Permission(Arc<rayobar_mcp::Request>),
+    ExtensionClick,
+    ToolOutput(String),
     Explanation(String, Option<Arc<Review>>),
     Page(Arc<rayobar_web::Page>),
     Link(usize),
@@ -44,6 +49,7 @@ pub enum Event {
 }
 #[derive(Default)]
 pub struct Flow {
+    extension: Option<Arc<rayobar_mcp::Request>>,
     explanation: Option<String>,
     page: Option<Arc<rayobar_web::Page>>,
     payload: Option<(String, mpsc::Sender<()>)>,
@@ -74,7 +80,8 @@ impl Flow {
         }
     }
     pub fn active(&self) -> bool {
-        self.explanation.is_some()
+        self.extension.is_some()
+            || self.explanation.is_some()
             || self.page.is_some()
             || self.review.is_some()
             || !self.status.is_empty()
@@ -89,7 +96,11 @@ impl Flow {
             return;
         }
         self.status = "Preparing request…".into();
-        self.start(Work::Ask(mode, prompt.to_owned()));
+        if mode == Mode::Search {
+            self.start(Work::Inspect(prompt.to_owned()));
+        } else {
+            self.start(Work::Ask(mode, prompt.to_owned()));
+        }
     }
     fn start(&mut self, work: Work) {
         let (tx, cancel) = oneshot::channel();
@@ -112,6 +123,22 @@ impl Flow {
     }
     pub fn update(&mut self, event: Event) -> Effect {
         match event {
+            Event::Permission(request) if self.cancel.is_some() => {
+                self.reset();
+                self.extension = Some(request);
+            }
+            Event::ToolOutput(value) if self.cancel.is_some() => {
+                self.reset();
+                self.status = "Untrusted extension output".into();
+                self.output = value;
+            }
+            Event::ExtensionClick if self.extension.is_some() && self.cancel.is_none() => {
+                if let Some(request) = self.extension.take() {
+                    self.reset();
+                    self.status = "Checking extension…".into();
+                    self.start(Work::Extension(request));
+                }
+            }
             Event::Explanation(text, r) if self.cancel.is_some() => {
                 self.reset();
                 self.explanation = Some(text);
@@ -235,6 +262,18 @@ pub fn view(f: &Flow) -> Element<'_, Message> {
             .style(button::secondary)
     ]
     .spacing(8);
+    if let Some(request) = &f.extension {
+        use rayobar_mcp::Stage;
+        body=body.push(text(format!("{}  /  {}",request.name(),request.tool())).size(20))
+            .push(text("This program runs as you and can access your files and network. Only grant access to software you trust."))
+            .push(text(request.preview()).font(Font::MONOSPACE).size(13));
+        let label = match request.stage() {
+            Stage::Extension => "Trust extension",
+            Stage::Tool => "Allow tool",
+            Stage::Invoke => "Invoke once",
+        };
+        actions = actions.push(button(label).on_press(msg(Event::ExtensionClick)));
+    }
     if let Some((s, tx)) = &f.payload {
         body = body
             .push(text("What will be sent").size(20))

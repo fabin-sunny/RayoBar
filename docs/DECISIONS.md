@@ -66,3 +66,9 @@
 - Use usn-journal-rs behind the Windows helper feature. Require the setting and a second explicit CLI switch. Use a manually launched helper with stdout redirection to avoid a persistent elevated process and arbitrary output paths in privileged code. The normal resident validates scope, path ancestry and a completion marker before accepting a snapshot. Continue nonprivileged reconciliation.
 - Trim by sending separate messages to the query and index workers. Drop mappings but keep the kernel watches registered. A generation number invalidates pending timeouts after a show. A resumed scan reconciles changes accumulated during sleep.
 - The upstream global-hotkey 0.11.0 X11 event loop always sleeps 50 ms. After measuring p95 above our target, keep its Linux sources under rayobar-platform/vendor with original licenses and use rustix poll on the X11 connection in place of that sleep. The same timeout handles non-X11 channel work. Windows still uses the registry release. Retest when updating the library.
+
+## P9
+
+- Use the existing Tokio, Serde and JSON dependencies for a narrow stdio MCP client. A local tool list keeps discovery from starting an untrusted program. SHA-256 and tempfile reuse the existing verification and atomic save approach.
+- Keep extension trust, individual tool trust and invocation separate. Start a fresh process per call. Disable invocation when offline because third-party programs have independent network access.
+- Use a per-user NSIS installer, cargo-deb, a tar archive and a type 2 AppImage. Only a tag runs publication. Pin packaging downloads by digest and review updates to continuous builds explicitly.
