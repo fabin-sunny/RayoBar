@@ -32,3 +32,11 @@
 - Use sysinfo's PDH GPU Engine counters on Windows and query GPU Adapter Memory separately for system-wide dedicated usage. Multiple adapters show one aggregate memory row. Linux reads DRM sysfs and hwmon. Optional nvml-wrapper supports NVIDIA via dynamic loading.
 - Use native power supply and SystemPowerStatus APIs for charge. Avoid a second system-information library. Per-process network rates are unavailable through sysinfo. Display n/a without attributing interface totals to individual programs.
 - The visible overview retains 60 sample slots. Switching panels resets deltas and avoids graphing time spent away. Process CPU uses sysinfo's per-core convention, so a multi-threaded process can exceed 100%.
+
+## P4
+
+- Keep approval as a move-only Rust capability, separate from serializable plans. Only the review button issues it. SHA-256 covers the whole review and timestamp. Instant provides monotonic expiry. A channel revision prevents stale view events from approving new text.
+- Use a conservative shell-specific tokenizer with no expansion or evaluation. proptest mutates surrounding tokens. Restrict dry runs to independently read-only commands. Synthesize a quoted listing only for a simple rm operand. Prefer OS trash in prompts. Avoid an unmaintained trash library and arbitrary command rewrites.
+- command-group provides process groups and Windows jobs. Tokio drains both pipes concurrently. Cap at 1 MiB per command and retain the last 32 KiB of display text. regex supplies best-effort audit filtering.
+- schemars generates strict output schemas. jsonschema validates required nullable fields before typed decoding. Disable external schema resolution. Use serde_json for model and audit data.
+- reqwest uses rustls and explicit ring to avoid a heavier native build on this host. This provider lacks hybrid post-quantum support and rustls marks its constructor deprecated. Revisit AWS-LC for distribution. url parses loopback hosts, with redirects and proxies disabled.

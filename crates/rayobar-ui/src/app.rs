@@ -10,6 +10,7 @@ use std::sync::Arc;
 use rayobar_metrics::{Monitor, Panel, Snapshot, history::History};
 
 pub struct Bar {
+    pub flow: crate::review::Flow,
     pub monitor: Option<Monitor>,
     pub panel: Panel,
     pub snapshot: Option<Arc<Snapshot>>,
@@ -39,6 +40,7 @@ pub enum Effect {
 impl Bar {
     pub fn new(options: &General) -> Self {
         Self {
+            flow: Default::default(),
             query: String::new(),
             monitor: None,
             panel: Panel::Overview,
@@ -61,7 +63,7 @@ impl Bar {
     }
 
     pub fn height(&self) -> f32 {
-        if self.metrics() {
+        if self.metrics() || self.flow.active() {
             return 510.;
         }
         72. + if self.hits.is_empty() {
@@ -76,6 +78,7 @@ impl Bar {
     }
 
     fn input(&mut self, value: String) {
+        self.flow.reset();
         self.query = value;
         self.selected = 0;
         self.hits.clear();
@@ -110,6 +113,15 @@ impl Bar {
     }
     fn transition(&mut self, message: Message) -> Effect {
         match message {
+            Message::Review(id, event) if self.visible && id == self.flow.id => {
+                self.flow.update(event)
+            }
+            Message::Activate(Action::Open)
+                if self.visible && Mode::detect(&self.query) == Mode::Command =>
+            {
+                self.flow.submit(Mode::Command, self.query[1..].trim());
+                Effect::None
+            }
             Message::Panel(panel) => {
                 self.panel = panel;
                 Effect::None
@@ -187,7 +199,8 @@ impl Bar {
                 self.hits.clear();
                 Effect::None
             }
-            Message::Remote(Intent::Quit) => Effect::Quit,
+            Message::Remote(Intent::Quit) => self.flow.quit(),
+            Message::Stopped => Effect::Quit,
             Message::Remote(Intent::Toggle) if self.visible => self.transition(Message::Hide),
             Message::Remote(intent) => {
                 if let Intent::Show(Some(mode)) = intent {

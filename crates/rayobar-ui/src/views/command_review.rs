@@ -1,0 +1,374 @@
+//! UI revisions invalidate late responses and clicks. Only this view can turn a Run
+//! button event into a single-use capability. Dropping a job cancels the worker.
+use crate::{Action, Effect, Message};
+use iced::{
+    Element, Font,
+    widget::{button, column, row, scrollable, text, text_input},
+};
+use rayobar_core::events::Mode;
+use rayobar_exec::{approval::Approval, plan::Review, risk::Risk};
+use rayobar_search::{Hit, Kind};
+use std::sync::Arc;
+use tokio::sync::{mpsc, oneshot};
+
+pub enum Work {
+    Shutdown,
+    Ask(Mode, String),
+    Run(Arc<Review>, Approval),
+}
+pub struct Job {
+    pub id: u64,
+    pub work: Work,
+    pub cancel: oneshot::Receiver<()>,
+}
+#[derive(Debug, Clone)]
+pub enum Event {
+    Payload(String, mpsc::Sender<()>),
+    Send(mpsc::Sender<()>),
+    Planned(Arc<Review>),
+    Error(String),
+    Chunk(String),
+    Finished(bool, String),
+    Confirm(String),
+    Run,
+    Arm,
+    Preview,
+    Next,
+    Copy,
+    Terminal,
+    Cancel,
+}
+#[derive(Default)]
+pub struct Flow {
+    payload: Option<(String, mpsc::Sender<()>)>,
+    pub id: u64,
+    pub jobs: Option<mpsc::UnboundedSender<Job>>,
+    review: Option<Arc<Review>>,
+    cancel: Option<oneshot::Sender<()>>,
+    confirmation: Option<String>,
+    output: String,
+    status: String,
+    success: bool,
+}
+impl Flow {
+    pub fn reset(&mut self) {
+        *self = Self {
+            id: self.id.wrapping_add(1),
+            jobs: self.jobs.take(),
+            ..Self::default()
+        };
+    }
+    pub fn quit(&mut self) -> Effect {
+        self.reset();
+        self.start(Work::Shutdown);
+        if self.cancel.is_some() {
+            Effect::None
+        } else {
+            Effect::Quit
+        }
+    }
+    pub fn active(&self) -> bool {
+        self.review.is_some() || !self.status.is_empty()
+    }
+    pub fn submit(&mut self, mode: Mode, prompt: &str) {
+        if self.active() {
+            return;
+        }
+        self.reset();
+        if prompt.is_empty() {
+            self.status = "Enter a request".into();
+            return;
+        }
+        self.status = "Preparing request…".into();
+        self.start(Work::Ask(mode, prompt.to_owned()));
+    }
+    fn start(&mut self, work: Work) {
+        let (tx, cancel) = oneshot::channel();
+        self.cancel = Some(tx);
+        if self.jobs.as_ref().is_none_or(|j| {
+            j.send(Job {
+                id: self.id,
+                work,
+                cancel,
+            })
+            .is_err()
+        }) {
+            self.cancel = None;
+            self.status = "Worker unavailable".into();
+        }
+    }
+    fn replace(&mut self, review: Arc<Review>) {
+        self.reset();
+        self.review = Some(review)
+    }
+    pub fn update(&mut self, event: Event) -> Effect {
+        match event {
+            Event::Payload(s, tx) if self.cancel.is_some() => {
+                self.payload = Some((s, tx));
+                self.status = "Credentials are excluded from this preview.".into()
+            }
+            Event::Send(tx)
+                if self
+                    .payload
+                    .as_ref()
+                    .is_some_and(|(_, expected)| expected.same_channel(&tx)) =>
+            {
+                self.payload = None;
+                let _ = tx.try_send(());
+                self.status = "Waiting for response…".into()
+            }
+            Event::Planned(r) if self.cancel.is_some() => self.replace(r),
+            Event::Chunk(s) if self.cancel.is_some() => {
+                self.output.push_str(&s);
+                if self.output.len() > 32768 {
+                    self.output
+                        .drain(..self.output.ceil_char_boundary(self.output.len() - 32768));
+                }
+            }
+            Event::Error(s) => {
+                self.cancel = None;
+                self.status = s
+            }
+            Event::Finished(ok, s) => {
+                self.cancel = None;
+                self.status = s;
+                self.success = ok
+            }
+            Event::Cancel => self.reset(),
+            _ if self.cancel.is_some() => (),
+            e => {
+                let Some(r) = self.review.clone() else {
+                    return Effect::None;
+                };
+                let Ok(risk) = r.risk() else {
+                    return Effect::None;
+                };
+                let high = risk >= Risk::Destructive;
+                let confirmed = self.confirmation.as_deref() == Some("RUN");
+                match e {
+                    Event::Confirm(s) if self.confirmation.is_some() => self.confirmation = Some(s),
+                    Event::Arm if high => self.confirmation = Some(String::new()),
+                    Event::Copy | Event::Terminal if risk == Risk::Privileged && confirmed => {
+                        let copy = matches!(e, Event::Copy);
+                        let path = if copy {
+                            r.command().unwrap_or_default().to_owned()
+                        } else {
+                            r.cwd.display().to_string()
+                        };
+                        self.reset();
+                        return Effect::Launch(
+                            if copy { Action::Copy } else { Action::Terminal },
+                            Hit {
+                                name: String::new(),
+                                kind: Kind::Folder,
+                                score: 0,
+                                path,
+                            },
+                        );
+                    }
+                    Event::Run if !high || confirmed => {
+                        match Approval::from_run_click(
+                            &r,
+                            self.confirmation.as_deref().unwrap_or_default(),
+                        ) {
+                            Ok(token) => {
+                                self.replace(r.clone());
+                                self.status = "Running…".into();
+                                self.start(Work::Run(r, token));
+                            }
+                            Err(e) => self.status = e.to_string(),
+                        }
+                    }
+                    Event::Preview => {
+                        let mut next = (*r).clone();
+                        next.preview = !r.preview;
+                        if next.risk().is_ok() {
+                            self.replace(Arc::new(next))
+                        } else {
+                            self.status = "No safe dry run available".into()
+                        }
+                    }
+                    Event::Next
+                        if self.success && !r.preview && r.index + 1 < r.plan.steps.len() =>
+                    {
+                        let mut next = (*r).clone();
+                        next.index += 1;
+                        self.replace(Arc::new(next));
+                    }
+                    _ => (),
+                }
+            }
+        }
+        Effect::None
+    }
+}
+
+pub fn view(f: &Flow) -> Element<'_, Message> {
+    let msg = move |e| Message::Review(f.id, e);
+    let mut body = column![].spacing(9);
+    let mut actions = row![
+        button("Cancel")
+            .on_press(msg(Event::Cancel))
+            .style(button::secondary)
+    ]
+    .spacing(8);
+    if let Some((s, tx)) = &f.payload {
+        body = body
+            .push(text("What will be sent").size(20))
+            .push(text(s).font(Font::MONOSPACE).size(13));
+        actions = actions.push(button("Send once").on_press(msg(Event::Send(tx.clone()))));
+    }
+    if let Some(r) = &f.review {
+        if let Some(q) = &r.plan.clarifying_question {
+            body = body.push(text(q));
+        }
+        if let (Ok(s), Ok(cmd), Ok(risk)) = (r.step(), r.command(), r.risk()) {
+            let color = match risk {
+                Risk::ReadOnly => 0x40ad89,
+                Risk::Modifies => 0xd89324,
+                _ => 0xe96056,
+            };
+            body = body
+                .push(
+                    text(format!(
+                        "{risk:?}   ·   {:?}   ·   Step {} / {}  {}",
+                        r.plan.shell,
+                        r.index + 1,
+                        r.plan.steps.len(),
+                        if r.preview { "·   DRY RUN" } else { "" }
+                    ))
+                    .color(iced::Color::from_rgb8(
+                        (color >> 16) as u8,
+                        (color >> 8) as u8,
+                        color as u8,
+                    )),
+                )
+                .push(text(format!("In {}", r.cwd.display())).size(14))
+                .push(text(cmd).font(Font::MONOSPACE).size(18))
+                .push(text(&s.explanation))
+                .push(text(&s.expected_effects))
+                .push(
+                    text(format!(
+                        "Reported writes   {}",
+                        if s.writes_paths.is_empty() {
+                            "None listed".into()
+                        } else {
+                            s.writes_paths.join(", ")
+                        }
+                    ))
+                    .size(14),
+                );
+            for a in &r.plan.assumptions {
+                body = body.push(text(format!("Assumes   {a}")).size(14));
+            }
+            if f.cancel.is_none() {
+                if r.preview || s.dry_run_command.is_some() {
+                    actions = actions.push(
+                        button(if r.preview {
+                            "Back to command"
+                        } else {
+                            "Dry run"
+                        })
+                        .on_press(msg(Event::Preview))
+                        .style(button::secondary),
+                    )
+                } else {
+                    body = body.push(text("Dry run unavailable").size(14))
+                }
+                if risk >= Risk::Destructive && f.confirmation.is_none() {
+                    actions = actions.push(
+                        button("Confirm…")
+                            .on_press(msg(Event::Arm))
+                            .style(button::danger),
+                    )
+                } else {
+                    if let Some(value) = &f.confirmation {
+                        body = body.push(
+                            text_input("Type RUN to confirm", value)
+                                .on_input(move |s| msg(Event::Confirm(s)))
+                                .padding(8),
+                        );
+                    }
+                    let allowed =
+                        risk < Risk::Destructive || f.confirmation.as_deref() == Some("RUN");
+                    if risk == Risk::Privileged {
+                        body=body.push(text("Requires administrator access. RayoBar can open an empty terminal only."));
+                        actions = actions
+                            .push(
+                                button("Copy command")
+                                    .on_press_maybe(allowed.then(|| msg(Event::Copy))),
+                            )
+                            .push(
+                                button("Open terminal")
+                                    .on_press_maybe(allowed.then(|| msg(Event::Terminal))),
+                            );
+                    } else {
+                        actions = actions.push(
+                            button(if r.preview { "Run preview" } else { "Run" })
+                                .on_press_maybe(allowed.then(|| msg(Event::Run))),
+                        )
+                    }
+                }
+                if f.success && !r.preview && r.index + 1 < r.plan.steps.len() {
+                    actions = actions.push(button("Next step").on_press(msg(Event::Next)))
+                }
+            }
+        }
+    }
+    if !f.output.is_empty() {
+        body = body.push(text(&f.output).size(13).font(Font::MONOSPACE))
+    }
+    column![
+        scrollable(body.width(iced::Fill)).height(iced::Fill),
+        text(&f.status).size(14),
+        actions
+    ]
+    .height(420)
+    .spacing(8)
+    .into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn stale_clicks_and_enter_cannot_authorize() {
+        let mut bar = crate::Bar::new(&rayobar_core::config::Config::parse("").unwrap().general);
+        bar.visible = true;
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        bar.flow.jobs = Some(tx);
+        bar.update(Message::Edit("> list".into()));
+        bar.update(Message::Activate(Action::Open));
+        let id = rx.try_recv().unwrap().id;
+        let mut plan: rayobar_exec::plan::Plan = serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/planner_outputs/list.json"
+        ))
+        .unwrap();
+        plan.steps[0].command = "rm -rf /".into();
+        let r = Review {
+            plan,
+            cwd: std::env::temp_dir(),
+            index: 0,
+            preview: false,
+            prompt: "".into(),
+            model: "mock".into(),
+        };
+        bar.update(Message::Review(id, Event::Planned(Arc::new(r))));
+        let rev = bar.flow.id;
+        bar.update(Message::Activate(Action::Open));
+        for event in [
+            Event::Run,
+            Event::Arm,
+            Event::Run,
+            Event::Confirm("RUN".into()),
+        ] {
+            bar.update(Message::Review(rev, event));
+        }
+        bar.update(Message::Review(id, Event::Run));
+        assert!(rx.try_recv().is_err());
+        bar.update(Message::Review(rev, Event::Run));
+        assert!(matches!(rx.try_recv().unwrap().work, Work::Run(..)));
+        bar.update(Message::Review(rev, Event::Run));
+        assert!(rx.try_recv().is_err());
+    }
+}

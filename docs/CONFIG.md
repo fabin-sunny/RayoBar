@@ -13,3 +13,13 @@ Settings for future phases are parsed but have no runtime effect yet.
 tilde component. Set it to an empty array for apps only. Directory symlinks
 are not traversed. The index and usage history live in the per-user cache
 and data directories. Restart after changing roots or installing new apps.
+
+## Review commands
+
+Set ai.provider to "openai_compatible", ai.model to an installed model and
+ai.commands_enabled to true. The default endpoint is Ollama on loopback.
+Restart and type `> show the working directory`, then press Enter. Review
+the exact command. Enter never means Run. Each step needs its own click.
+Escape cancels. Optional policy.toml beside config.toml follows
+[the example](../config/policy.default.toml). A missing custom policy or
+invalid policy stops startup. Even allow entries require explicit approval.

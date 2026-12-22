@@ -1,0 +1,1 @@
+{"shell":"sh","steps":[{"command":"ls -la","explanation":"List files","expected_effects":"Print names and permissions","writes_paths":[],"needs_admin":false,"reversible":false,"dry_run_command":null,"risk":"read_only"}],"assumptions":[],"clarifying_question":null}

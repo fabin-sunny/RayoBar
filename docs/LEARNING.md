@@ -39,3 +39,14 @@
 5. Arc shares a snapshot with iced. The history stores five scalar values per tick.
 6. Canvas draws each sparkline from a bounded deque, leaving gaps for missing samples.
 7. Windows PDH handles are released by a Drop guard even when a counter read fails.
+
+## P4 — Approvals
+
+1. Pattern matching separates shell tokens from separators without evaluating text.
+2. Ord combines local and reported risk by taking their maximum.
+3. A consumed, non-Clone approval cannot be reused through safe Rust.
+4. A schema checks JSON shape while domain validation checks meaning.
+5. Dropping a oneshot sender wakes a waiting cancellation future.
+6. select! races pipe drainage against cancellation and timeout.
+7. A Drop guard cleans up the process group if the future is abandoned.
+8. Hash links help identify edits when you have a trusted final digest.

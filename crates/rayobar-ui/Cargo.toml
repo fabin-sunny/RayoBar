@@ -14,3 +14,8 @@ iced.workspace = true
 rayobar-core.workspace = true
 rayobar-search.workspace = true
 rayobar-metrics.workspace = true
+rayobar-exec.workspace=true
+tokio.workspace=true
+
+[dev-dependencies]
+serde_json.workspace=true

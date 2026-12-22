@@ -1,9 +1,6 @@
 # Security
 
-No command execution is enabled. A configuration file, provider response or IPC
-message must never grant approval. The planned risk classifier is heuristic
-defense in depth and provides no sandbox. Command approval must bind the exact
-shell, command, time and working directory. No telemetry.
+AI commands are disabled by default. Treat the classifier as heuristic defense in depth. **There is no sandbox.** A read-only label can be wrong. Inspect the exact program, arguments, paths and working directory. Approved shells inherit the current user permissions and can read files, access the network, or start detached children. Offline mode applies to RayoBar providers. No telemetry.
 
 IPC accepts a single navigation opcode per connection. Linux verifies kernel
 peer UIDs. Windows uses the named pipe's default security descriptor. The
@@ -14,3 +11,24 @@ Search caches include filenames and usage timestamps. They remain local.
 The index stores no file contents. Selecting an application or opening a file
 invokes the desktop handler, which may execute code. Treat unfamiliar shortcuts
 and executable files as untrusted. Cache checksums detect damage only.
+
+## Command boundary
+
+Plans are data. Neither configuration nor IPC accepts an approval. Each Run
+click issues a move-only capability for one step. The runner checks the digest,
+60-second lifetime, home directory, enable flag and policy before spawning.
+Each preview has its own review. Destructive steps require typing RUN and
+clicking Run. Privileged commands cannot run in the bar. After confirmation
+they can be copied or a blank terminal can be opened. RayoBar never asks for a
+password. The display describes reported writes, which may be incomplete.
+
+The runner starts with a narrow environment allowlist and no stdin. Cancel,
+Escape or a timeout terminates the process group. Detached processes may
+escape cleanup. Output caps limit display, not child resource use. The local
+audit.jsonl and its previous rotation contain redacted prompts, proposals and
+execution records. Redaction can miss secrets. Avoid pasting secrets and
+protect the data directory. A local writer can rewrite a hash chain.
+
+HTTP uses explicit endpoints. Local mode accepts only loopback addresses and
+literal localhost. A local server can itself forward requests, so use a trusted
+one. Cloud requests require HTTPS and a preview. Cancel to discard a request.

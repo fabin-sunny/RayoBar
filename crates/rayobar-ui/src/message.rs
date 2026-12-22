@@ -2,6 +2,8 @@
 use rayobar_core::events::Intent;
 #[derive(Debug, Clone)]
 pub enum Message {
+    Stopped,
+    Review(u64, crate::review::Event),
     Metrics(
         rayobar_metrics::Panel,
         std::sync::Arc<rayobar_metrics::Snapshot>,

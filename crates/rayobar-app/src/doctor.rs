@@ -49,5 +49,5 @@ pub fn print(paths: &Paths, c: &Config, session: Session) {
                 .join(", ")
         }
     );
-    println!("Web providers: {:?}\nLLM: not probed", c.web.providers);
+    println!("Web providers: {:?}", c.web.providers);
 }

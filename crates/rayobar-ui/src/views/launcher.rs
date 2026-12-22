@@ -45,7 +45,9 @@ pub fn view(bar: &Bar) -> Element<'_, Message> {
         .align_y(iced::Center);
     container(column![
         container(line).height(72).center_y(72),
-        if bar.metrics() {
+        if bar.flow.active() {
+            crate::review::view(&bar.flow)
+        } else if bar.metrics() {
             crate::metrics::view(bar)
         } else {
             crate::results::view(bar)

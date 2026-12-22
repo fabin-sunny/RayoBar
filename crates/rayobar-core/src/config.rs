@@ -10,7 +10,7 @@ use std::{
 
 const DEFAULTS: &str = include_str!("../../../config/default.toml");
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
     pub general: General,
@@ -22,7 +22,7 @@ pub struct Config {
     pub extensions: Extensions,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct General {
     pub hotkey: String,
@@ -33,7 +33,7 @@ pub struct General {
     pub idle_trim_minutes: u32,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Search {
     pub roots: Vec<PathBuf>,
@@ -43,14 +43,14 @@ pub struct Search {
     pub windows_fast_index: bool,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Metrics {
     pub alerts: bool,
     pub thresholds: Thresholds,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Thresholds {
     pub disk: u8,
@@ -58,7 +58,7 @@ pub struct Thresholds {
     pub cpu_temp: u8,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Ai {
     pub provider: Provider,
@@ -70,21 +70,21 @@ pub struct Ai {
     pub offline: bool,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Web {
     pub providers: Vec<WebProvider>,
     pub cache_ttl: u32,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Exec {
     pub policy_file: PathBuf,
     pub timeout_s: u32,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Extensions {
     pub list: Vec<PathBuf>,

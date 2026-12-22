@@ -14,6 +14,8 @@ name = "rayobar"
 path = "src/main.rs"
 
 [dependencies]
+rayobar-ai.workspace=true
+serde_json.workspace=true
 rayobar-core.workspace = true
 rayobar-search.workspace = true
 rayobar-metrics.workspace = true

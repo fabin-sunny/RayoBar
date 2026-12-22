@@ -1,0 +1,100 @@
+//! A single IO consumer owns proposal quotas and serializes shell jobs. Cancellation
+//! drops a pending HTTP future but gives the command runner time to kill its group.
+use rayobar_ai::{privacy::Network, provider::openai_compat::Chat};
+use rayobar_core::{
+    config::{Ai, Config},
+    events::Mode,
+    paths::Paths,
+};
+use rayobar_exec::{limits::Limits, plan::Review, policy::Policy, runner::Runner};
+use rayobar_ui::{
+    Message,
+    review::{Event, Job, Work},
+};
+use std::{sync::Arc, time::Duration};
+use tokio::sync::mpsc::{self, UnboundedReceiver, UnboundedSender};
+
+struct Worker {
+    ai: Ai,
+    runner: Runner,
+    limits: Limits,
+}
+pub fn start(
+    config: &Config,
+    paths: &Paths,
+    rt: &tokio::runtime::Handle,
+) -> anyhow::Result<(UnboundedSender<Job>, UnboundedReceiver<Message>)> {
+    let (tx, mut rx) = mpsc::unbounded_channel::<Job>();
+    let (reply, events) = mpsc::unbounded_channel();
+    let mut worker = Worker {
+        ai: config.ai.clone(),
+        limits: Limits::default(),
+        runner: Runner {
+            policy: Policy::load(&paths.config.with_file_name(&config.exec.policy_file))?,
+            home: paths.home.clone(),
+            data: paths.data.clone(),
+            enabled: config.ai.commands_enabled,
+            timeout: Duration::from_secs(config.exec.timeout_s.into()),
+        },
+    };
+    rt.spawn(async move{
+        while let Some(Job{id,work,cancel})=rx.recv().await{
+            let emit=|e|{let _=reply.send(Message::Review(id,e));};
+            let event=match work{
+                Work::Shutdown=>{let _=reply.send(Message::Stopped);break},
+                Work::Ask(mode,prompt)=>{
+                    let ui=reply.clone();
+                    let net=Network::new(&worker.ai,worker.runner.home.clone(),Box::new(move|s,tx|{let _=ui.send(Message::Review(id,Event::Payload(s,tx)));}));
+                    tokio::select!{biased; _=cancel=>continue, result=worker.ask(mode,prompt,&net)=>result.unwrap_or_else(|e|Event::Error(e.to_string()))}
+                }
+                Work::Run(review,token)=>{
+                    match worker.runner.run((*review).clone(),Some(token),cancel,|err,bytes|{
+                        let prefix=if err{"[stderr] "}else{""};emit(Event::Chunk(format!("{prefix}{}",String::from_utf8_lossy(bytes))));
+                    }).await{
+                        Ok(r)=>Event::Finished(r.code==Some(0),format!("Exit {}   {} {}",r.code.map_or("signal".into(),|c|c.to_string()),if r.truncated{"Output capped"}else{""},r.undo.unwrap_or_default())),
+                        Err(e)=>Event::Error(e.to_string())
+                    }
+                }
+            };
+            emit(event);
+        }
+    });
+    Ok((tx, events))
+}
+impl Worker {
+    async fn ask(
+        &mut self,
+        mode: Mode,
+        prompt: String,
+        network: &Network,
+    ) -> anyhow::Result<Event> {
+        let chat = Chat {
+            ai: &self.ai,
+            network,
+            key: None,
+        };
+        if mode != Mode::Command || !self.ai.commands_enabled {
+            return Err(rayobar_ai::Error::Disabled.into());
+        }
+        self.limits.request(self.ai.max_proposals_per_minute)?;
+        let body = rayobar_ai::planner_request(&self.ai.model, &prompt, &self.runner.home);
+        let mut plan = rayobar_ai::plan(&chat, body).await?;
+        self.limits.proposal(&plan)?;
+        plan.add_previews();
+        let review = Review {
+            plan,
+            index: 0,
+            cwd: self.runner.home.clone(),
+            prompt,
+            model: self.ai.model.clone(),
+            preview: false,
+        };
+        let data = self.runner.data.clone();
+        let r = review.clone();
+        tokio::task::spawn_blocking(move || {
+            rayobar_exec::audit::append(&data, serde_json::json!({"proposal":r,"approval":false}))
+        })
+        .await??;
+        Ok(Event::Planned(Arc::new(review)))
+    }
+}

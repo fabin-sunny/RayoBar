@@ -10,6 +10,7 @@ publish = false
 workspace = true
 
 [dev-dependencies]
+rayobar-exec.workspace=true
 criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
 fst = "0.4"
 rayobar-search.workspace = true
@@ -17,4 +18,8 @@ tempfile.workspace = true
 
 [[bench]]
 name = "index"
+harness = false
+
+[[bench]]
+name = "risk"
 harness = false

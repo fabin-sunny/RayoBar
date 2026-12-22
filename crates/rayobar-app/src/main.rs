@@ -1,6 +1,7 @@
 //! IPC clients use the resident's settings. A broken config edit must never prevent quitting.
 mod cli;
 mod doctor;
+mod jobs;
 #[cfg(all(target_os = "linux", feature = "wayland-layershell"))]
 mod runner_layershell;
 mod runner_winit;
@@ -45,6 +46,10 @@ fn main() -> Result<()> {
             return Ok(());
         }
         Action::Doctor => {
+            println!(
+                "Local LLM reachable: {}",
+                rt.block_on(rayobar_ai::provider::openai_compat::probe(&config.ai))
+            );
             doctor::print(&paths, &config, session);
             return Ok(());
         }
@@ -89,6 +94,7 @@ fn main() -> Result<()> {
         }
         Session::Headless => None,
     };
+    let boot = runtime::Boot::new(config, rx, &paths, rt.handle())?;
     std::thread::Builder::new()
         .name("rayobar-io".into())
         .spawn(move || {
@@ -96,7 +102,6 @@ fn main() -> Result<()> {
                 tracing::error!("IPC listener stopped");
             }
         })?;
-    let boot = runtime::Boot::new(config, rx, &paths)?;
     #[cfg(all(target_os = "linux", feature = "wayland-layershell"))]
     if session.overlay() {
         return runner_layershell::run(boot);

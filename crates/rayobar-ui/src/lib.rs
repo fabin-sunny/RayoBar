@@ -12,5 +12,7 @@ pub use message::{Action, Message};
 mod metrics;
 #[path = "views/results.rs"]
 mod results;
+#[path = "views/command_review.rs"]
+pub mod review;
 #[path = "widgets/sparkline.rs"]
 mod sparkline;

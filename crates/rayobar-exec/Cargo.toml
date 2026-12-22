@@ -11,3 +11,20 @@ workspace = true
 
 [dependencies]
 opener = { version = "0.9", features = ["reveal"] }
+serde.workspace = true
+serde_json.workspace = true
+schemars.workspace = true
+sha2.workspace = true
+toml.workspace = true
+thiserror.workspace = true
+regex.workspace = true
+tokio = { workspace = true, features = ["macros","process"] }
+command-group = { version = "5", features = ["with-tokio"] }
+
+[dev-dependencies]
+proptest = { version = "1", default-features = false, features = ["std"] }
+tempfile.workspace = true
+
+[[test]]
+name = "exec_approval_e2e"
+path = "../../tests/integration/exec_approval_e2e.rs"

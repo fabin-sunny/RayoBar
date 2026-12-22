@@ -9,6 +9,8 @@ use std::sync::Arc;
 use tokio::sync::mpsc::Receiver;
 
 pub struct Boot {
+    jobs: tokio::sync::mpsc::UnboundedSender<rayobar_ui::review::Job>,
+    replies: RefCell<Option<tokio::sync::mpsc::UnboundedReceiver<Message>>>,
     config: Config,
     engine: Arc<Engine>,
     monitor: Monitor,
@@ -22,7 +24,8 @@ impl Boot {
         config: Config,
         rx: Receiver<Intent>,
         paths: &rayobar_core::paths::Paths,
-    ) -> std::io::Result<Self> {
+        rt: &tokio::runtime::Handle,
+    ) -> anyhow::Result<Self> {
         let (tx, updates) = tokio::sync::mpsc::channel(16);
         let engine = Engine::start(&config.search, paths, move |update| {
             let _ = tx.blocking_send(update);
@@ -31,7 +34,10 @@ impl Boot {
         let monitor = Monitor::start(move |panel, sample| {
             let _ = events.try_send(Message::Metrics(panel, sample));
         })?;
+        let (jobs, replies) = crate::jobs::start(&config, paths, rt)?;
         Ok(Self {
+            jobs,
+            replies: RefCell::new(Some(replies)),
             monitor,
             metrics: RefCell::new(Some(metrics)),
             engine: Arc::new(engine),
@@ -51,6 +57,12 @@ impl Boot {
             None => Task::none(),
         };
         let mut bar = Bar::new(&self.config.general);
+        bar.flow.jobs = Some(self.jobs.clone());
+        let replies = self.replies.take().map_or_else(Task::none, |rx| {
+            Task::stream(stream::unfold(rx, |mut rx| async move {
+                rx.recv().await.map(|e| (e, rx))
+            }))
+        });
         bar.search = Some(self.engine.clone());
         let search = self.updates.take().map_or_else(Task::none, |rx| {
             Task::run(
@@ -66,7 +78,7 @@ impl Boot {
                 rx.recv().await.map(|value| (value, rx))
             }))
         });
-        (bar, Task::batch([task, search, metrics]))
+        (bar, Task::batch([task, search, metrics, replies]))
     }
 }
 
