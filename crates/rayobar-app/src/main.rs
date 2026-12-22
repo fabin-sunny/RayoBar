@@ -1,4 +1,5 @@
 //! IPC clients use the resident's settings. A broken config edit must never prevent quitting.
+#![cfg_attr(windows, windows_subsystem = "windows")]
 mod cli;
 mod doctor;
 mod jobs;
@@ -18,6 +19,8 @@ use rayobar_core::{
 use rayobar_platform::{hotkey::HotKey, ipc, single_instance, window::Session};
 
 fn main() -> Result<()> {
+    #[cfg(windows)]
+    rayobar_platform::attach_parent_console();
     let args: Vec<_> = std::env::args().skip(1).collect();
     let action = cli::parse(&args.iter().map(String::as_str).collect::<Vec<_>>())?;
     if action == Action::Help {

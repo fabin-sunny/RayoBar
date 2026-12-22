@@ -54,8 +54,11 @@ Run `cargo xtask package` from the repository root with the default target
 directory. Outputs go in `dist/`. The Linux x86-64 script requires cargo-deb,
 tar, squashfs-tools and the upstream appimagetool AppImage on PATH as
 `appimagetool` or in APPIMAGETOOL. Set APPIMAGE_RUNTIME to an absolute path
-to a type 2 x86-64 runtime for offline assembly. Local Linux packages depend
-on the build host's glibc. Build on the oldest distribution you support.
+to a type 2 x86-64 runtime. Linux packaging uses curl, binutils and xz.
+The first run caches two checksum-pinned Debian 12 packages in
+`target/packaging/glibc-2.36` for linking. Installed apps use the host
+runtime. The packager rejects imports newer than glibc 2.36. Normal
+`cargo build --release` still targets the host and uses optimization level 3.
 
 - Open each Linux format, check `--help` and verify one resident handles a
   second launch. The Debian package installs the optional user service.
@@ -67,3 +70,16 @@ on the build host's glibc. Build on the oldest distribution you support.
 - The tag workflow packages both systems and publishes checksums and
   artifacts on a v-prefixed tag. Review changed upstream AppImage tool
   digests before replacing the pinned values. Binaries are unsigned.
+
+## Glass and transparency
+
+System, light and dark themes share a transparent surface. RayoBar requests
+a native backdrop from Windows DWM, a blur region on supporting X11 desktops
+and winit blur on supporting Wayland toplevels. Support varies with desktop,
+graphics driver and accessibility settings. The layer-shell view uses the
+painted glass without requesting compositor blur. X11 needs a compositing
+manager for the desktop to show through. RayoBar never reads desktop pixels.
+
+Check both [light](screenshots/light.png) and [dark](screenshots/launcher.png)
+themes over a busy window. Verify the edges stay transparent, the command
+risk labels remain legible and Escape dismisses all input regions.

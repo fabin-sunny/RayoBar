@@ -2,7 +2,7 @@
 use crate::Message;
 use iced::{Point, Theme, widget::canvas};
 
-pub struct Sparkline(pub Vec<Option<f32>>, pub f32);
+pub struct Sparkline(pub Vec<Option<f32>>, pub f32, pub usize);
 impl canvas::Program<Message> for Sparkline {
     type State = ();
     fn draw(
@@ -16,7 +16,25 @@ impl canvas::Program<Message> for Sparkline {
         let mut f = canvas::Frame::new(renderer, b.size());
         let mut previous = None;
         let step = b.width / 59.;
-        let ink = t.extended_palette().primary.strong.color;
+        let ink = if crate::glass::dark(t) {
+            let rgb = iced::Color::from_rgb8;
+            [
+                rgb(85, 234, 253),
+                rgb(197, 168, 255),
+                rgb(115, 169, 255),
+                rgb(121, 241, 195),
+                rgb(248, 163, 218),
+            ][self.2]
+        } else {
+            crate::glass::accent(t)
+        };
+        let rule = crate::glass::tint(t).scale_alpha(0.12);
+        for y in [4., b.height / 2., b.height - 3.] {
+            f.stroke(
+                &canvas::Path::line(Point::new(0., y), Point::new(b.width, y)),
+                canvas::Stroke::default().with_color(rule).with_width(0.8),
+            );
+        }
         for (i, value) in self.0.iter().rev().enumerate() {
             let Some(value) = value else {
                 previous = None;

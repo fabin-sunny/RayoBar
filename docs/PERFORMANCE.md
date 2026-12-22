@@ -105,3 +105,37 @@ For the pre-patch binary, changing only the final crate and LTO invocation
 to `cargo rustc --release --locked -p rayobar-app --bin rayobar -- -Copt-level=s`
 reduced size to 18,847,816 bytes. Dependencies retained their level 3 builds.
 We keep the requested level 3 profile as the default.
+
+## Final glass UI and MCP
+
+The default level 3 release was 20,173,616 bytes on Linux, 173,616 bytes
+above a decimal 20 MB. The x86-64 Windows GNU cross-build measured
+12,921,344 bytes plus an optional 866,816-byte helper. These are executable
+sizes before installer compression.
+
+Three CPU-rendered Linux runs on the same host used the private Xwayland
+script above. The first followed concurrent link jobs. None flushed the OS
+page cache. The first cold map exceeded 400 ms. All three warm mapping
+measurements were below the 50 ms target.
+
+| Run | Cold map | Warm median | Warm p95 | Hidden RSS | CPU over 5 s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| First | 650 ms | 25 ms | 28 ms | 23,672 KiB | 0.00% |
+| Second | 56 ms | 26 ms | 29 ms | 23,584 KiB | 0.20% |
+| Third | 63 ms | 26 ms | 29 ms | 24,032 KiB | 0.00% |
+
+### Distributed Linux binary
+
+For packaging, the final crate and fat LTO pass use `-Copt-level=s` and
+the Debian 12 link libraries. Dependencies keep level 3. The resulting
+executable was **19,156,016 bytes**. The highest versioned glibc import
+was GLIBC_2.35. Help and configuration validation ran under the Debian
+12 loader with its glibc and libgcc_s. The UI was measured on Fedora.
+
+| Run | Cold map | Warm median | Warm p95 | Hidden RSS | CPU over 5 s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| First | 55 ms | 26 ms | 29 ms | 23,060 KiB | 0.00% |
+| Second | 46 ms | 26 ms | 29 ms | 23,316 KiB | 0.40% |
+
+These runs used the unpacked binary with an empty search root. They
+exclude AppImage mounting, first-run setup and full desktop indexing.

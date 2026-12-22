@@ -7,6 +7,13 @@ pub fn settings(visible: bool, height: f32) -> window::Settings {
         size: Size::new(680., height),
         decorations: false,
         transparent: true,
+        blur: true,
+        icon: window::icon::from_rgba(
+            include_bytes!("../../../../assets/icons/rayobar-64.rgba").to_vec(),
+            64,
+            64,
+        )
+        .ok(),
         resizable: false,
         position: window::Position::SpecificWith(|size, screen| {
             Point::new(
@@ -43,6 +50,27 @@ pub fn activate(raw: u64) -> Result<(), Box<dyn std::error::Error>> {
     let (conn, screen) = x11rb::connect(None)?;
     let root = conn.setup().roots[screen].root;
     let window = u32::try_from(raw)?;
+    // Opt in only when a compositor has advertised the KDE blur atom.
+    // An empty region follows the entire window as its height changes.
+    if let Ok(reply) = conn
+        .intern_atom(true, b"_KDE_NET_WM_BLUR_BEHIND_REGION")?
+        .reply()
+        && reply.atom != 0
+    {
+        use x11rb::{
+            protocol::xproto::{AtomEnum, PropMode},
+            wrapper::ConnectionExt as _,
+        };
+        if let Ok(cookie) = conn.change_property32(
+            PropMode::REPLACE,
+            window,
+            reply.atom,
+            AtomEnum::CARDINAL,
+            &[],
+        ) {
+            let _ = cookie.check();
+        }
+    }
     let geometry = conn.get_geometry(window)?.reply()?;
     let cursor = conn.query_pointer(root)?.reply()?;
     let mut changes = ConfigureWindowAux::new().stack_mode(StackMode::ABOVE);
@@ -83,6 +111,18 @@ pub fn activate(raw: u64) -> Result<(), Box<dyn std::error::Error>> {
     // SAFETY: HWND is the opaque ID supplied by winit for this persistent window.
     // Win32 validates handles. All output pointers refer to live, initialized stack storage.
     unsafe {
+        // SAFETY: The attribute receives a live DWM enum and its exact byte
+        // count. Older hosts can reject the backdrop without affecting focus.
+        use windows_sys::Win32::Graphics::Dwm::{
+            DWMSBT_TRANSIENTWINDOW, DWMWA_SYSTEMBACKDROP_TYPE, DwmSetWindowAttribute,
+        };
+        let backdrop = DWMSBT_TRANSIENTWINDOW;
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_SYSTEMBACKDROP_TYPE as u32,
+            std::ptr::from_ref(&backdrop).cast(),
+            std::mem::size_of_val(&backdrop) as u32,
+        );
         if GetCursorPos(&mut cursor) != 0
             && GetWindowRect(hwnd, &mut rect) != 0
             && GetMonitorInfoW(

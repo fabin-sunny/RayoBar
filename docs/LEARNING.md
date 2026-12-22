@@ -97,3 +97,11 @@
 4. A private field prevents callers from constructing an Authorized request directly.
 5. Moving that value into the process runner prevents accidental reuse.
 6. The xtask binary selects platform packaging commands at compile time.
+
+## Visual design
+
+1. A stack draws the glass canvas behind the normal interactive widgets.
+2. A rounded path clips the tint, reflection and rim to one silhouette.
+3. Gradient stops use logical coordinates so the glass scales with its window.
+4. OnceLock shares the decoded logo handle across view rebuilds.
+5. Both runners use the same theme helpers for the result list and live panels.

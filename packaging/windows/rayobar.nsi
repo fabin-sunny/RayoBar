@@ -1,5 +1,7 @@
 Unicode true
 Name "RayoBar"
+Icon "..\..\assets\icons\rayobar.ico"
+UninstallIcon "..\..\assets\icons\rayobar.ico"
 OutFile "..\..\dist\RayoBar-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\RayoBar"
 RequestExecutionLevel user
@@ -17,13 +19,14 @@ Section "RayoBar"
   SetOutPath "$INSTDIR"
   File "${BIN}\rayobar.exe"
   File "${BIN}\rayobar-indexerd.exe"
+  File "..\..\assets\icons\rayobar.ico"
   File "..\..\LICENSE-MIT"
   File "..\..\LICENSE-APACHE"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
-  CreateShortcut "$SMPROGRAMS\RayoBar.lnk" "$INSTDIR\rayobar.exe"
+  CreateShortcut "$SMPROGRAMS\RayoBar.lnk" "$INSTDIR\rayobar.exe" "" "$INSTDIR\rayobar.ico"
   WriteRegStr HKCU "${UNINSTALL}" "DisplayName" "RayoBar"
   WriteRegStr HKCU "${UNINSTALL}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
-  WriteRegStr HKCU "${UNINSTALL}" "DisplayIcon" "$INSTDIR\rayobar.exe"
+  WriteRegStr HKCU "${UNINSTALL}" "DisplayIcon" "$INSTDIR\rayobar.ico"
 SectionEnd
 
 Section /o "Start hidden at sign-in"
@@ -37,6 +40,7 @@ Section "Uninstall"
   Delete "$SMPROGRAMS\RayoBar.lnk"
   Delete "$INSTDIR\rayobar-indexerd.exe"
   Delete "$INSTDIR\rayobar.exe"
+  Delete "$INSTDIR\rayobar.ico"
   Delete "$INSTDIR\LICENSE-MIT"
   Delete "$INSTDIR\LICENSE-APACHE"
   Delete "$INSTDIR\Uninstall.exe"

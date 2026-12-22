@@ -1,5 +1,6 @@
 //! The same view and navigation state serve a desktop window and a compositor overlay.
 mod app;
+mod glass;
 mod keymap;
 #[path = "views/launcher.rs"]
 mod launcher;

@@ -1,5 +1,5 @@
 //! Keep the selected row readable with both a background and an explicit action hint.
-use crate::{Bar, Message};
+use crate::{Bar, Message, glass};
 use iced::{
     Center, Element, Fill, Point, Size, Theme,
     widget::canvas,
@@ -34,14 +34,33 @@ pub fn view(bar: &Bar) -> Element<'_, Message> {
     for (i, hit) in bar.hits.iter().enumerate() {
         let selected = bar.selected == i;
         let body = column![
-            text(shorten(&hit.name, 46)).size(16),
-            text(shorten(&hit.path, 68)).size(12)
+            text(shorten(&hit.name, 46))
+                .size(16)
+                .wrapping(text::Wrapping::None),
+            text(shorten(&hit.path, 68))
+                .size(12)
+                .style(glass::secondary)
+                .wrapping(text::Wrapping::None)
         ]
+        .spacing(2)
         .width(Fill);
         let content = row![
-            canvas(Icon(hit.kind)).width(24).height(24),
+            container(canvas(Icon(hit.kind)).width(24).height(24))
+                .padding(5)
+                .style(glass::chip),
             body,
-            text(if selected { "Enter" } else { "" }).size(12)
+            if selected {
+                glass::key("Enter")
+            } else {
+                text(match hit.kind {
+                    Kind::Folder => "Folder",
+                    Kind::File => "File",
+                    Kind::App => "App",
+                })
+                .size(12)
+                .style(glass::secondary)
+                .into()
+            }
         ]
         .align_y(Center)
         .spacing(12);
@@ -52,14 +71,14 @@ pub fn view(bar: &Bar) -> Element<'_, Message> {
                 .padding([6, 12])
                 .on_press(Message::Choose(i))
                 .style(move |t: &Theme, status| {
-                    let mut s = button::text(t, status);
                     if selected || status == button::Status::Hovered {
-                        let pair = t.extended_palette().primary.weak;
-                        s.background = Some(pair.color.into());
-                        s.text_color = pair.text;
-                        s.border.radius = 9.into();
+                        glass::selection(t, status)
+                    } else {
+                        button::Style {
+                            text_color: t.palette().text,
+                            ..button::text(t, status)
+                        }
                     }
-                    s
                 }),
         );
     }
@@ -68,7 +87,18 @@ pub fn view(bar: &Bar) -> Element<'_, Message> {
     } else if let Some(status) = &bar.status {
         status
     } else if !bar.hits.is_empty() {
-        "Ctrl+Enter  Reveal     Ctrl+Shift+C  Copy path     Shift+Enter  Terminal"
+        let actions = row![
+            glass::key("Ctrl Enter"),
+            text("Reveal").size(12),
+            glass::key("Ctrl Shift C"),
+            text("Copy path").size(12),
+            glass::key("Shift Enter"),
+            text("Terminal").size(12),
+        ]
+        .spacing(10)
+        .align_y(Center);
+        rows = rows.push(container(actions).padding([6, 12]));
+        ""
     } else {
         ""
     };
@@ -90,7 +120,11 @@ impl canvas::Program<Message> for Icon {
         _: iced::mouse::Cursor,
     ) -> Vec<canvas::Geometry> {
         let mut f = canvas::Frame::new(renderer, bounds.size());
-        let color = theme.palette().text;
+        let color = match self.0 {
+            Kind::Folder => glass::accent(theme),
+            Kind::App if glass::dark(theme) => iced::Color::from_rgb8(195, 176, 255),
+            _ => theme.palette().text.scale_alpha(0.86),
+        };
         let stroke = canvas::Stroke::default().with_color(color).with_width(1.5);
         match self.0 {
             Kind::App => {
@@ -118,6 +152,7 @@ impl canvas::Program<Message> for Icon {
                     }
                     p.close();
                 });
+                f.fill(&outline, color.scale_alpha(0.16));
                 f.stroke(&outline, stroke);
                 if kind == Kind::File {
                     for y in [11., 15.] {

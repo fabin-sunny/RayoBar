@@ -72,3 +72,13 @@
 - Use the existing Tokio, Serde and JSON dependencies for a narrow stdio MCP client. A local tool list keeps discovery from starting an untrusted program. SHA-256 and tempfile reuse the existing verification and atomic save approach.
 - Keep extension trust, individual tool trust and invocation separate. Start a fresh process per call. Disable invocation when offline because third-party programs have independent network access.
 - Use a per-user NSIS installer, cargo-deb, a tar archive and a type 2 AppImage. Only a tag runs publication. Pin packaging downloads by digest and review updates to continuous builds explicitly.
+
+## Visual design
+
+- Use the same folded R mark for the desktop icon, Windows shortcut and query field. The original transparent PNG lives in assets/icons. The embedded 64×64 RGBA copy uses iced's image-without-codecs feature and one shared handle. It avoids filesystem reads or PNG decoding while typing.
+- Draw the translucent tint, highlight and rim in a canvas behind the controls. A pointer-dependent reflection needs no animation loop. Request native blur opportunistically, with no screen capture. Keep body opacity high enough for command review on bright desktops.
+
+## Packaging verification
+
+- Use the GUI subsystem on Windows. Attach to an existing terminal for CLI output to avoid allocating a console at desktop login.
+- The level 3 Linux binary imported GLIBC_2.43 from the build machine and reached 20,173,616 bytes. Keep level 3 in Cargo.toml. For Linux distribution, link against the Debian 12 libc and libm interfaces and optimize the final crate and LTO for size. Check the versioned symbols before assembling packages.

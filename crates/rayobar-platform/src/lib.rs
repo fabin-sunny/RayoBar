@@ -50,3 +50,15 @@ pub fn elevated() -> bool {
 
 #[cfg(all(windows, feature = "ntfs"))]
 pub mod ntfs;
+
+/// Desktop shortcuts and login should never allocate a console. Reuse the
+/// invoking terminal when one exists so CLI diagnostics remain visible.
+#[cfg(windows)]
+pub fn attach_parent_console() {
+    use windows_sys::Win32::System::Console::{ATTACH_PARENT_PROCESS, AttachConsole};
+    // SAFETY: The special parent PID needs no pointer or owned handle.
+    // Failing to find a parent console is normal for desktop launches.
+    unsafe {
+        AttachConsole(ATTACH_PARENT_PROCESS);
+    }
+}

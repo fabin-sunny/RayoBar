@@ -59,3 +59,11 @@ limit. The client rejects server requests and discards unsupported content.
 It labels returned text untrusted. It never inserts that text into the
 launcher, planner or command runner. The audit chain records the extension
 and tool names, fingerprint prefix, consent clicks and call outcomes.
+
+## Dependency review
+
+The final workspace audit reported five unmaintained dependencies (paste,
+ttf-parser, zbus_names, zvariant and zvariant_derive) and RUSTSEC-2026-0253
+in lru 0.16.4 via cryoglyph in the optional wgpu renderer. The distributed
+CPU build excludes that renderer. Recheck `cargo audit` before enabling GPU
+support. Review the upstream renderer dependency before changing the lockfile.

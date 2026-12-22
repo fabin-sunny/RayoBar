@@ -47,6 +47,6 @@ path = "../../tests/integration/ipc_e2e.rs"
 winreg="0.56"
 usn-journal-rs = {version="0.5", optional=true}
 global-hotkey = {version="0.11",optional=true}
-windows-sys = { version = "0.101", features = ["Win32_UI_Shell","Win32_UI_WindowsAndMessaging","Win32_Graphics_Gdi","Win32_System_Threading","Win32_System_Performance","Win32_System_Power","Win32_Storage_FileSystem"] }
+windows-sys = { version = "0.101", features = ["Win32_UI_Shell","Win32_UI_WindowsAndMessaging","Win32_Graphics_Dwm","Win32_Graphics_Gdi","Win32_System_Console","Win32_System_Threading","Win32_System_Performance","Win32_System_Power","Win32_Storage_FileSystem"] }
 ignore.workspace = true
 windows = { version = "0.101", features = ["Management_Deployment","Foundation_Collections","ApplicationModel_Core","ApplicationModel","Win32_System_WinRT"] }

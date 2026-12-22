@@ -47,9 +47,9 @@ name = "rayobar"
 maintainer = "RayoBar contributors"
 section = "utils"
 priority = "optional"
-depends = "libc6, libgcc-s1, libxkbcommon0, libwayland-client0, libx11-6, libxcb1"
+depends = "libc6 (>= 2.36), libgcc-s1, libxkbcommon0, libwayland-client0, libx11-6, libxcb1"
 assets = [
-    ["../../assets/icons/rayobar.svg", "usr/share/icons/hicolor/scalable/apps/rayobar.svg", "644"],
+    ["../../assets/icons/rayobar-256.png", "usr/share/icons/hicolor/256x256/apps/rayobar.png", "644"],
     ["target/release/rayobar", "usr/bin/rayobar", "755"],
     ["../../packaging/linux/rayobar.desktop", "usr/share/applications/rayobar.desktop", "644"],
     ["../../packaging/linux/rayobar.service", "usr/lib/systemd/user/rayobar.service", "644"],

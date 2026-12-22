@@ -1,7 +1,7 @@
 //! Display rates only after two samples. A missing sensor must look different from an idle one.
 use crate::{Bar, Message, sparkline::Sparkline};
 use iced::{
-    Element, Fill, Theme,
+    Element, Fill,
     widget::{Column, button, canvas, column, container, row, scrollable, text},
 };
 use rayobar_metrics::{Panel, Snapshot, percent};
@@ -140,18 +140,18 @@ fn overview<'a>(bar: &'a Bar, s: &'a Snapshot) -> Element<'a, Message> {
             pct(last)
         };
         let tile = column![
-            text(*title).size(13),
+            text(*title).size(13).style(crate::glass::secondary),
             text(value).size(if i == 3 { 14 } else { 18 }),
-            canvas(Sparkline(values, scale)).width(Fill).height(28)
+            canvas(Sparkline(values, scale, i)).width(Fill).height(28)
         ]
         .spacing(5);
-        tiles = tiles.push(container(tile).padding(10).width(Fill).height(96).style(
-            |t: &Theme| {
-                container::Style::default()
-                    .background(t.extended_palette().background.weak.color)
-                    .border(iced::border::rounded(10))
-            },
-        ));
+        tiles = tiles.push(
+            container(tile)
+                .padding(10)
+                .width(Fill)
+                .height(96)
+                .style(crate::glass::card),
+        );
     }
     let uptime = s.uptime.map_or_else(
         || "n/a".into(),
@@ -260,7 +260,7 @@ pub fn view(bar: &Bar) -> Element<'_, Message> {
                 .padding([6, 10])
                 .on_press(Message::Panel(panel))
                 .style(if panel == bar.panel {
-                    button::primary
+                    crate::glass::selection
                 } else {
                     button::text
                 }),

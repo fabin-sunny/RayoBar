@@ -1,3 +1,5 @@
+<img src="assets/icons/RayoBar.png" alt="RayoBar glass lightning emblem" width="92">
+
 # RayoBar
 
 RayoBar is a keyboard launcher for Windows 10/11 and Linux. Search files and

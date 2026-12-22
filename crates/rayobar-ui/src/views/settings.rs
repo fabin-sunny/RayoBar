@@ -154,9 +154,9 @@ fn pick(label: &'static str, active: bool, event: Edit) -> Element<'static, Mess
     button(text(label).size(14))
         .padding([6, 12])
         .style(if active {
-            button::primary
+            crate::glass::selection
         } else {
-            button::secondary
+            button::text
         })
         .on_press(Message::Prefs(event))
         .into()
