@@ -68,3 +68,13 @@
 4. Enum variants close off unrecognized model actions at decode time.
 5. A bounded observation vector counts tool calls independently of retries.
 6. A scripted provider tests the loop without a model, network or real process.
+
+## P7 — Preferences and secrets
+
+1. A separate draft type keeps secrets outside the serializable schema.
+2. A custom Debug implementation hides the input key even in UI events.
+3. A temporary file is synced before atomic replacement.
+4. spawn_blocking keeps synchronous keystore calls off both event loops.
+5. Typed TOML validation runs on startup and again before a save.
+6. Instant models alert durations and cooldowns without trusting wall time.
+7. A feature gate keeps native inference dependencies out of normal builds.

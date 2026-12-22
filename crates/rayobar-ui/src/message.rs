@@ -2,6 +2,7 @@
 use rayobar_core::events::Intent;
 #[derive(Debug, Clone)]
 pub enum Message {
+    Prefs(crate::settings::Edit),
     Terminate(u32),
     Stopped,
     Review(u64, crate::review::Event),

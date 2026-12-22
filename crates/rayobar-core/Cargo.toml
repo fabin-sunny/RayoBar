@@ -10,6 +10,8 @@ publish = false
 workspace = true
 
 [dependencies]
+tempfile.workspace=true
+url.workspace=true
 directories.workspace = true
 serde.workspace = true
 thiserror.workspace = true

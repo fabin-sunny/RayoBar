@@ -69,3 +69,4 @@ pub struct Process {
 pub fn percent(used: u64, total: u64) -> Option<f32> {
     (total > 0).then(|| used as f32 * 100. / total as f32)
 }
+pub mod alerts;

@@ -12,6 +12,7 @@ use std::sync::Arc;
 use tokio::sync::{mpsc, oneshot};
 
 pub enum Work {
+    Save(Box<crate::settings::Draft>),
     Shutdown,
     Ask(Mode, String),
     Run(Arc<Review>, Approval),

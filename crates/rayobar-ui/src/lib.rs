@@ -14,5 +14,8 @@ mod metrics;
 mod results;
 #[path = "views/command_review.rs"]
 pub mod review;
+#[path = "views/settings.rs"]
+pub mod settings;
 #[path = "widgets/sparkline.rs"]
 mod sparkline;
+mod theme;

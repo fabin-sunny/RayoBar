@@ -47,10 +47,36 @@ pub fn start(
             timeout: Duration::from_secs(config.exec.timeout_s.into()),
         },
     };
+    let path = paths.config.clone();
+    let shortcut = config.general.hotkey.clone();
+    let mut login = config.general.start_on_login;
+    if !path.exists() && !config.ai.offline {
+        let client = config.ai.clone();
+        let ui = reply.clone();
+        rt.spawn(async move {
+            if rayobar_ai::provider::openai_compat::probe(&client).await {
+                let _ = ui.send(Message::Prefs(rayobar_ui::settings::Edit::Found));
+            }
+        });
+    }
     rt.spawn(async move{
         while let Some(Job{id,work,cancel})=rx.recv().await{
             let emit=|e|{let _=reply.send(Message::Review(id,e));};
             let event=match work{
+                Work::Save(draft)=>{
+                    let file=path.clone();
+                    let key=shortcut.clone();
+                    let result=tokio::task::spawn_blocking(move||crate::settings::save(*draft,&file,&key,login)).await.unwrap_or_else(|_|Err("Settings worker failed".into()));
+                    if let Ok(config)=&result{
+                        worker.ai=config.ai.clone();
+                        worker.runner.enabled=worker.ai.commands_enabled;
+                        worker.web=config.web.clone();
+                        worker.cache=Default::default();
+                        login=config.general.start_on_login;
+                    }
+                    let _=reply.send(Message::Prefs(rayobar_ui::settings::Edit::Saved(result.map(Arc::new))));
+                    continue
+                }
                 Work::Shutdown=>{let _=reply.send(Message::Stopped);break},
                 Work::Ask(mode,prompt)=>{
                     let ui=reply.clone();
@@ -78,16 +104,27 @@ impl Worker {
         prompt: String,
         network: &Network,
     ) -> anyhow::Result<Event> {
+        let ai = self.ai.clone();
+        let providers = if mode == Mode::Web {
+            self.web.providers.clone()
+        } else {
+            vec![]
+        };
+        let credentials = if mode != Mode::Metrics {
+            tokio::task::spawn_blocking(move || crate::settings::keys(ai, providers)).await?
+        } else {
+            Default::default()
+        };
         let chat = Chat {
             ai: &self.ai,
             network,
-            key: None,
+            key: credentials.ai.as_deref(),
         };
         if mode == Mode::Web {
             use rayobar_core::config::{Provider, WebProvider};
             let keys = |k| match k {
-                WebProvider::Brave => std::env::var("RAYOBAR_BRAVE_KEY").ok(),
-                WebProvider::Tavily => std::env::var("RAYOBAR_TAVILY_KEY").ok(),
+                WebProvider::Brave => credentials.brave.clone(),
+                WebProvider::Tavily => credentials.tavily.clone(),
                 _ => None,
             };
             let model =

@@ -10,6 +10,7 @@ publish = false
 workspace = true
 
 [dependencies]
+toml.workspace=true
 rayobar-web.workspace=true
 iced.workspace = true
 rayobar-core.workspace = true

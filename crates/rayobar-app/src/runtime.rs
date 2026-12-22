@@ -9,6 +9,7 @@ use std::sync::Arc;
 use tokio::sync::mpsc::Receiver;
 
 pub struct Boot {
+    first: bool,
     jobs: tokio::sync::mpsc::UnboundedSender<rayobar_ui::review::Job>,
     replies: RefCell<Option<tokio::sync::mpsc::UnboundedReceiver<Message>>>,
     config: Config,
@@ -31,11 +32,16 @@ impl Boot {
             let _ = tx.blocking_send(update);
         })?;
         let (events, metrics) = tokio::sync::mpsc::channel(2);
-        let monitor = Monitor::start(move |panel, sample| {
-            let _ = events.try_send(Message::Metrics(panel, sample));
-        })?;
+        let monitor = Monitor::start(
+            config.metrics.clone(),
+            rayobar_platform::notify,
+            move |panel, sample| {
+                let _ = events.try_send(Message::Metrics(panel, sample));
+            },
+        )?;
         let (jobs, replies) = crate::jobs::start(&config, paths, rt, monitor.clone())?;
         Ok(Self {
+            first: !paths.config.exists(),
             jobs,
             replies: RefCell::new(Some(replies)),
             monitor,
@@ -57,6 +63,13 @@ impl Boot {
             None => Task::none(),
         };
         let mut bar = Bar::new(&self.config.general);
+        bar.settings = Some(rayobar_ui::settings::Draft::new(
+            self.config.clone(),
+            self.first,
+        ));
+        if self.first {
+            bar.query = "/settings".into();
+        }
         bar.flow.jobs = Some(self.jobs.clone());
         let replies = self.replies.take().map_or_else(Task::none, |rx| {
             Task::stream(stream::unfold(rx, |mut rx| async move {

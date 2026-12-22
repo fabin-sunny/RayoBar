@@ -6,6 +6,7 @@ mod jobs;
 mod runner_layershell;
 mod runner_winit;
 mod runtime;
+mod settings;
 
 use anyhow::{Context, Result, bail};
 use cli::Action;
@@ -42,6 +43,10 @@ fn main() -> Result<()> {
     let session = Session::detect();
     let show = match action {
         Action::Check => {
+            settings::validate(&config).map_err(anyhow::Error::msg)?;
+            rayobar_exec::policy::Policy::load(
+                &paths.config.with_file_name(&config.exec.policy_file),
+            )?;
             println!("Valid configuration ({})", paths.config.display());
             return Ok(());
         }
@@ -70,6 +75,10 @@ fn main() -> Result<()> {
     }
     if config.general.renderer == Renderer::Gpu && !cfg!(feature = "gpu") {
         bail!("GPU renderer requires --features gpu");
+    }
+    settings::validate(&config).map_err(anyhow::Error::msg)?;
+    if config.general.start_on_login {
+        rayobar_platform::autostart::configure(true)?;
     }
     let _logs =
         rayobar_core::logging::init(&paths.data.join("logs")).map_err(anyhow::Error::from_boxed)?;

@@ -3,6 +3,7 @@ use crate::error::Error;
 use directories::{BaseDirs, ProjectDirs};
 use std::path::PathBuf;
 
+#[derive(Clone)]
 pub struct Paths {
     pub home: PathBuf,
     pub config: PathBuf,

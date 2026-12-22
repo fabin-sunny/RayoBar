@@ -151,7 +151,11 @@ enum Request {
     Read(Panel, tokio::sync::oneshot::Sender<Snapshot>),
 }
 impl Monitor {
-    pub fn start(emit: impl Fn(Panel, Arc<Snapshot>) + Send + 'static) -> std::io::Result<Self> {
+    pub fn start(
+        options: rayobar_core::config::Metrics,
+        notify: fn(&str),
+        emit: impl Fn(Panel, Arc<Snapshot>) + Send + 'static,
+    ) -> std::io::Result<Self> {
         let (tx, rx) = mpsc::channel();
         std::thread::Builder::new()
             .name("rayobar-metrics".into())
@@ -159,9 +163,28 @@ impl Monitor {
                 let mut live = None;
                 let mut clock = Clock::default();
                 let mut active = None;
+                let mut alerts = crate::alerts::Alerts::default();
+                let mut last = Instant::now();
                 loop {
-                    let next = if active.is_some() {
-                        match rx.recv_timeout(Duration::from_secs(1)) {
+                    if options.alerts && last.elapsed() >= Duration::from_secs(10) {
+                        let source = live.get_or_insert_with(Live::default);
+                        let mut sample = source.sample(Panel::Disks, None);
+                        sample.sensors = source.sample(Panel::Sensors, None).sensors;
+                        if let Some(system) = &mut source.system {
+                            system.refresh_memory();
+                            sample.memory = (system.used_memory(), system.total_memory());
+                        }
+                        last = Instant::now();
+                        for message in alerts.check(&sample, &options.thresholds, last) {
+                            notify(message);
+                        }
+                    }
+                    let next = if active.is_some() || options.alerts {
+                        match rx.recv_timeout(if active.is_some() {
+                            Duration::from_secs(1)
+                        } else {
+                            Duration::from_secs(10).saturating_sub(last.elapsed())
+                        }) {
                             Ok(value) => value,
                             Err(mpsc::RecvTimeoutError::Timeout) => Request::Display(active),
                             Err(mpsc::RecvTimeoutError::Disconnected) => return,

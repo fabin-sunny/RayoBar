@@ -31,7 +31,7 @@ alerts = false
 thresholds = { disk = 90, memory = 90, cpu_temp = 90 }
 
 [ai]
-# "none" or "openai_compatible". Never put an API key here.
+# "none", "openai_compatible" or "local_inproc" (optional GGUF build). Never put an API key here.
 provider = "none"
 # Root of a chat-completions server, without credentials.
 base_url = "http://localhost:11434/v1"

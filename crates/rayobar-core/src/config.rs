@@ -1,7 +1,7 @@
 //! Overlay user keys onto the shipped TOML before typed decoding. This keeps one
 //! source of defaults and makes a misspelled privacy setting a startup error.
 use crate::error::Error;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::{
     fs,
     io::ErrorKind,
@@ -10,7 +10,7 @@ use std::{
 
 const DEFAULTS: &str = include_str!("../../../config/default.toml");
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
     pub general: General,
@@ -22,7 +22,7 @@ pub struct Config {
     pub extensions: Extensions,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct General {
     pub hotkey: String,
@@ -33,7 +33,7 @@ pub struct General {
     pub idle_trim_minutes: u32,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Search {
     pub roots: Vec<PathBuf>,
@@ -43,14 +43,14 @@ pub struct Search {
     pub windows_fast_index: bool,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Metrics {
     pub alerts: bool,
     pub thresholds: Thresholds,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Thresholds {
     pub disk: u8,
@@ -58,7 +58,7 @@ pub struct Thresholds {
     pub cpu_temp: u8,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Ai {
     pub provider: Provider,
@@ -70,7 +70,7 @@ pub struct Ai {
     pub offline: bool,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Web {
     pub searxng_url: String,
@@ -78,14 +78,14 @@ pub struct Web {
     pub cache_ttl: u32,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Exec {
     pub policy_file: PathBuf,
     pub timeout_s: u32,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Extensions {
     pub list: Vec<PathBuf>,
@@ -93,7 +93,7 @@ pub struct Extensions {
 
 macro_rules! choices {
     ($name:ident { $($variant:ident),+ }) => {
-        #[derive(Debug, Deserialize, Clone, Copy, PartialEq, Eq)]
+        #[derive(Debug, Deserialize, Serialize, Clone, Copy, PartialEq, Eq)]
         #[serde(rename_all = "snake_case")]
         pub enum $name { $($variant),+ }
     };
@@ -107,7 +107,8 @@ choices!(Theme {
 });
 choices!(Provider {
     None,
-    OpenaiCompatible
+    OpenaiCompatible,
+    LocalInproc
 });
 choices!(Privacy {
     LocalOnly,
@@ -184,6 +185,20 @@ impl Config {
         {
             return invalid("ai.base_url must be HTTP(S) without credentials or query");
         }
+        for base in [&ai.base_url, &config.web.searxng_url] {
+            let Ok(u) = url::Url::parse(base) else {
+                return invalid("invalid provider URL");
+            };
+            if !matches!(u.scheme(), "http" | "https")
+                || u.host().is_none()
+                || u.password().is_some()
+                || !u.username().is_empty()
+                || u.query().is_some()
+                || u.fragment().is_some()
+            {
+                return invalid("provider URLs must be HTTP(S) without credentials or query");
+            }
+        }
         if config.exec.timeout_s == 0 || config.exec.policy_file.as_os_str().is_empty() {
             return invalid("exec requires a positive timeout_s and policy_file");
         }
@@ -191,11 +206,29 @@ impl Config {
             .search
             .roots
             .iter()
+            .chain(&config.search.content_search_folders)
             .any(|p| !p.is_absolute() && !p.starts_with("~"))
         {
             return invalid("search.roots must be absolute or start with ~");
         }
         Ok(config)
+    }
+}
+
+impl Config {
+    /// Parse the candidate again before an atomic replacement, so the next
+    /// resident uses exactly the same validation as a CLI config check.
+    pub fn save(&self, path: &Path) -> std::io::Result<Self> {
+        use std::io::{Error, Write};
+        let encoded = toml::to_string_pretty(self).map_err(Error::other)?;
+        let valid = Self::parse(&encoded).map_err(Error::other)?;
+        let dir = path.parent().ok_or(ErrorKind::InvalidInput)?;
+        fs::create_dir_all(dir)?;
+        let mut file = tempfile::NamedTempFile::new_in(dir)?;
+        file.write_all(encoded.as_bytes())?;
+        file.as_file().sync_all()?;
+        file.persist(path)?;
+        Ok(valid)
     }
 }
 
@@ -235,5 +268,22 @@ mod tests {
         ] {
             assert!(Config::parse(input).is_err(), "{input}");
         }
+    }
+}
+
+#[cfg(test)]
+mod save_tests {
+    use super::*;
+    #[test]
+    fn save_validates_before_replacement() {
+        let temp = tempfile::tempdir().unwrap();
+        let file = temp.path().join("config.toml");
+        let mut c = Config::parse("").unwrap();
+        c.ai.offline = true;
+        c.save(&file).unwrap();
+        c.ai.base_url = "https://example.org?key=fake".into();
+        assert!(c.save(&file).is_err());
+        assert!(Config::load(&file).unwrap().ai.offline);
+        assert!(!fs::read_to_string(&file).unwrap().contains("fake"));
     }
 }

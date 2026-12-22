@@ -1,7 +1,7 @@
 //! Pure navigation state makes focus-loss and toggle races testable without a compositor.
 use crate::{Action, Message};
 use rayobar_core::{
-    config::{General, Theme},
+    config::General,
     events::{Intent, Mode},
 };
 use rayobar_search::{Engine, Hit, Update};
@@ -10,6 +10,7 @@ use std::sync::Arc;
 use rayobar_metrics::{Monitor, Panel, Snapshot, history::History};
 
 pub struct Bar {
+    pub settings: Option<crate::settings::Draft>,
     pub flow: crate::review::Flow,
     pub monitor: Option<Monitor>,
     pub panel: Panel,
@@ -42,6 +43,7 @@ impl Bar {
     pub fn new(options: &General) -> Self {
         Self {
             flow: Default::default(),
+            settings: None,
             query: String::new(),
             monitor: None,
             panel: Panel::Overview,
@@ -55,16 +57,12 @@ impl Bar {
             hint: false,
             visible: false,
             hide_on_blur: options.hide_on_blur,
-            theme: match options.theme {
-                Theme::Dark => Some(iced::Theme::Dark),
-                Theme::Light => Some(iced::Theme::Light),
-                Theme::System => None,
-            },
+            theme: crate::theme::selected(options.theme),
         }
     }
 
     pub fn height(&self) -> f32 {
-        if self.metrics() || self.flow.active() {
+        if self.query == "/settings" || self.metrics() || self.flow.active() {
             return 510.;
         }
         72. + if self.hits.is_empty() {
@@ -80,11 +78,18 @@ impl Bar {
 
     fn input(&mut self, value: String) {
         self.flow.reset();
+        if self.query == "/settings"
+            && value != "/settings"
+            && let Some(d) = &mut self.settings
+        {
+            d.key = Default::default()
+        }
         self.query = value;
         self.selected = 0;
         self.hits.clear();
         self.status = None;
         let local = self.visible
+            && self.query != "/settings"
             && Mode::detect(&self.query) == Mode::Search
             && !self.query.trim().is_empty();
         if let Some(engine) = &self.search {
@@ -114,6 +119,7 @@ impl Bar {
     }
     fn transition(&mut self, message: Message) -> Effect {
         match message {
+            Message::Prefs(e) => crate::settings::update(self, e),
             Message::Review(id, event) if self.visible && id == self.flow.id => {
                 self.flow.update(event)
             }

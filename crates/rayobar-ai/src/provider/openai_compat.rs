@@ -14,6 +14,19 @@ pub struct Chat<'a> {
 }
 impl Provider for Chat<'_> {
     async fn complete(&self, mut payload: Value) -> Result<String, Error> {
+        if self.ai.provider == Kind::LocalInproc {
+            #[cfg(feature = "local-inproc")]
+            {
+                let path = self.ai.model.clone();
+                return tokio::task::spawn_blocking(move || {
+                    super::local_inproc::complete(path, payload)
+                })
+                .await
+                .map_err(|_| Error::Unavailable)?;
+            }
+            #[cfg(not(feature = "local-inproc"))]
+            return Err(Error::Disabled);
+        }
         if self.ai.provider == Kind::None {
             return Err(Error::Disabled);
         }
@@ -39,7 +52,7 @@ impl Provider for Chat<'_> {
             .post(url)
             .header("Content-Type", "application/json")
             .body(body);
-        if cloud && let Some(key) = self.key {
+        if let Some(key) = self.key {
             req = req.bearer_auth(key);
         }
         let data = privacy::read(req.send().await.map_err(|_| Error::Unavailable)?).await?;

@@ -14,12 +14,16 @@ pub fn style(theme: &Theme) -> theme::Style {
 }
 
 pub fn view(bar: &Bar) -> Element<'_, Message> {
-    let label = match Mode::detect(&bar.query) {
-        Mode::Search => "RayoBar",
-        Mode::Command => "Command",
-        Mode::Web => "Web",
-        Mode::Metrics => "System",
-        Mode::Explain => "Explain",
+    let label = if bar.query == "/settings" {
+        "Settings"
+    } else {
+        match Mode::detect(&bar.query) {
+            Mode::Search => "RayoBar",
+            Mode::Command => "Command",
+            Mode::Web => "Web",
+            Mode::Metrics => "System",
+            Mode::Explain => "Explain",
+        }
     };
     let field = text_input("Search apps, files and folders…", &bar.query)
         .id("query")
@@ -45,7 +49,9 @@ pub fn view(bar: &Bar) -> Element<'_, Message> {
         .align_y(iced::Center);
     container(column![
         container(line).height(72).center_y(72),
-        if bar.flow.active() {
+        if let Some(d) = bar.settings.as_ref().filter(|_| bar.query == "/settings") {
+            crate::settings::view(d)
+        } else if bar.flow.active() {
             crate::review::view(&bar.flow)
         } else if bar.metrics() {
             crate::metrics::view(bar)

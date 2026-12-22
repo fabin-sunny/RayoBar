@@ -26,3 +26,11 @@ jsonschema = {version="0.67",default-features=false}
 
 [dev-dependencies]
 tokio = {workspace = true, features=["macros"]}
+
+[features]
+local-inproc=["dep:llama-cpp-2"]
+
+[dependencies.llama-cpp-2]
+version="0.1.161"
+default-features=false
+optional=true

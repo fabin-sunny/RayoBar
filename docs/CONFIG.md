@@ -5,7 +5,6 @@ Run `rayobar doctor` to find the per-user file. On Linux this is normally
 Copy only the settings you want to change from [default.toml](../config/default.toml).
 Tables merge recursively. Lists replace defaults. Check edits with `rayobar config check`.
 Unknown keys and invalid choices produce a nonzero exit. Do not put secrets in TOML.
-Settings for future phases are parsed but have no runtime effect yet.
 
 ## Local search
 
@@ -41,3 +40,29 @@ Allow up to six local observations. With cloud inference, each new payload
 needs review. AI commands can stay disabled for diagnosis. The Processes
 panel also offers **End…** to prepare a separate termination review. Enable
 commands to use it. Cancel the review to leave the process alone.
+
+## Preferences and credentials
+
+Press Ctrl+, or type `/settings`. Use semicolons to separate roots.
+Save applies AI, web, privacy and theme changes immediately. Restart for
+shortcut, indexed roots and alert changes. The form rewrites TOML formatting,
+including comments. Windows uses a per-user Run entry and Linux uses
+`autostart/rayobar.desktop`. Use the checkbox to remove the login entry.
+
+The first-run Ollama probe checks only the default loopback endpoint.
+Choose OpenAI compatible and enter a model. The key field stores a replacement
+in the OS account named after the base URL under service RayoBar. A blank
+field keeps the key. RAYOBAR_API_KEY is a fallback for the configured server.
+Store web keys under accounts brave and tavily or use their environment
+variables. Use the system key manager to remove saved credentials.
+
+Local only blocks metasearch and remote inference. Ask each time and Cloud
+allowed both show the redacted outgoing request and require Send once.
+Offline blocks all HTTP providers. The browser, launched applications and
+approved commands have their own network access. A local server may proxy
+requests. Use only trusted servers. Redaction is best effort.
+
+The optional `--features local-inproc` build needs CMake, libclang and a C++
+compiler. Select Local GGUF and enter the absolute path to a trusted instruct
+model. No model is bundled. Cancelling discards the response, but a native
+generation already in progress can continue until the output cap.

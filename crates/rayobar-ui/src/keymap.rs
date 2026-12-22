@@ -24,6 +24,9 @@ pub fn subscription() -> Subscription<Message> {
             } else {
                 Action::Open
             })),
+            Key::Character(",") if modifiers.control() => {
+                Some(Message::Prefs(crate::settings::Edit::Open))
+            }
             Key::Character("c" | "C") if modifiers.control() && modifiers.shift() => {
                 Some(Message::Activate(Action::Copy))
             }

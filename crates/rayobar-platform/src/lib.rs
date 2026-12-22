@@ -30,3 +30,14 @@ pub fn listening_ports() -> Option<Vec<u16>> {
     ports.dedup();
     Some(ports)
 }
+#[cfg(feature = "desktop")]
+pub mod autostart;
+#[cfg(feature = "desktop")]
+pub mod secrets;
+#[cfg(feature = "desktop")]
+pub fn notify(message: &str) {
+    let _ = notify_rust::Notification::new()
+        .summary("RayoBar")
+        .body(message)
+        .show();
+}
