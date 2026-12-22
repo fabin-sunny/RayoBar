@@ -32,3 +32,13 @@ protect the data directory. A local writer can rewrite a hash chain.
 HTTP uses explicit endpoints. Local mode accepts only loopback addresses and
 literal localhost. A local server can itself forward requests, so use a trusted
 one. Cloud requests require HTTPS and a preview. Cancel to discard a request.
+
+## System explanations
+
+The tool vocabulary is closed. The agent may call six read-only tools per
+question. A disk path selects a mount already in the snapshot. The listener
+tool returns local TCP port numbers only. Tool requests are audited locally.
+Process names and tool output are untrusted, including instructions embedded
+in names. Treat the explanation as a suggestion. A proposal from any tool
+loop must pass the same limits, policy and approval as command mode. PID reuse
+is possible. Verify the process before confirming a termination request.

@@ -46,3 +46,9 @@
 - Reuse the shared HTTP gate and reqwest. Even localhost metasearch can forward queries upstream. Local-only mode therefore blocks all web search. Seven-second provider timeouts start after consent.
 - scraper parses DuckDuckGo result anchors and text without executing markup. Ignore redirects and custom URL schemes. Skip optional article downloads to reduce remote exposure and latency.
 - Cache up to 48 query results in memory. Synthesis always uses the current numbered snippets. Bounds checking cannot validate the truth of an answer. Return sources after invalid citations or synthesis failure.
+
+## P6
+
+- Keep one System for live panels and one-shot diagnostics. Read requests take two samples on the metrics thread to establish a fresh rate. The thread returns to sleeping after a request when no panel is active.
+- netstat2 enumerates TCP listeners through native APIs. Skip PID attachment on Linux, discard the Windows table PID and expose only deduplicated port numbers. UDP has no listen state and is excluded.
+- Explanation turns alternate between a typed observation request and an answer. A final answer can include an optional proposal only when commands are enabled. Process table termination uses a locally constructed numeric PID proposal, with the same kill switch, quotas and RUN confirmation.

@@ -145,7 +145,11 @@ impl Source for Live {
 }
 
 #[derive(Clone)]
-pub struct Monitor(mpsc::Sender<Option<Panel>>);
+pub struct Monitor(mpsc::Sender<Request>);
+enum Request {
+    Display(Option<Panel>),
+    Read(Panel, tokio::sync::oneshot::Sender<Snapshot>),
+}
 impl Monitor {
     pub fn start(emit: impl Fn(Panel, Arc<Snapshot>) + Send + 'static) -> std::io::Result<Self> {
         let (tx, rx) = mpsc::channel();
@@ -159,7 +163,7 @@ impl Monitor {
                     let next = if active.is_some() {
                         match rx.recv_timeout(Duration::from_secs(1)) {
                             Ok(value) => value,
-                            Err(mpsc::RecvTimeoutError::Timeout) => active,
+                            Err(mpsc::RecvTimeoutError::Timeout) => Request::Display(active),
                             Err(mpsc::RecvTimeoutError::Disconnected) => return,
                         }
                     } else if let Ok(value) = rx.recv() {
@@ -167,7 +171,19 @@ impl Monitor {
                     } else {
                         return;
                     };
-                    active = next;
+                    active = match next {
+                        Request::Read(panel, reply) => {
+                            if !reply.is_closed() {
+                                let source = live.get_or_insert_with(Live::default);
+                                clock.tick(source, panel, Instant::now());
+                                std::thread::sleep(Duration::from_millis(350));
+                                let _ = reply.send(clock.tick(source, panel, Instant::now()));
+                                clock = Clock::default();
+                            }
+                            continue;
+                        }
+                        Request::Display(panel) => panel,
+                    };
                     if let Some(panel) = active {
                         let source = live.get_or_insert_with(Live::default);
                         let sample = clock.tick(source, panel, Instant::now());
@@ -181,7 +197,14 @@ impl Monitor {
     }
 
     pub fn display(&self, panel: Option<Panel>) {
-        let _ = self.0.send(panel);
+        let _ = self.0.send(Request::Display(panel));
+    }
+
+    /// One-shot reads share the sampler and never enable periodic refresh.
+    pub async fn read(&self, panel: Panel) -> Option<Snapshot> {
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        self.0.send(Request::Read(panel, tx)).ok()?;
+        rx.await.ok()
     }
 }
 

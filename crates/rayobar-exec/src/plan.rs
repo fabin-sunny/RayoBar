@@ -154,3 +154,41 @@ impl Plan {
         }
     }
 }
+
+/// Local process actions use numeric IDs exclusively. Never splice an observed
+/// process name into shell text. A PID may be reused while the user reviews it.
+pub fn terminate(pid: u32) -> Result<Plan, Error> {
+    if pid <= 1 || pid == std::process::id() || pid > i32::MAX as u32 {
+        return Err(Error::Denied);
+    }
+    let (shell, command) = if cfg!(windows) {
+        (Shell::Cmd, format!("taskkill /PID {pid}"))
+    } else {
+        (Shell::Sh, format!("kill -TERM {pid}"))
+    };
+    Ok(Plan {
+        shell,
+        assumptions: vec!["Verify the PID again before approval. IDs can be reused.".into()],
+        clarifying_question: None,
+        steps: vec![Step {
+            command,
+            explanation: format!("Request termination of process {pid}"),
+            expected_effects: "The process may exit and lose unsaved work.".into(),
+            writes_paths: vec![],
+            needs_admin: false,
+            reversible: false,
+            dry_run_command: None,
+            risk: Some(Risk::Destructive),
+        }],
+    })
+}
+
+#[test]
+fn local_termination_always_needs_second_confirmation() {
+    assert!(terminate(std::process::id()).is_err());
+    assert!(terminate(0).is_err());
+    let mut review = crate::sample();
+    review.plan = terminate(417928).unwrap();
+    assert_eq!(review.risk().unwrap(), Risk::Destructive);
+    assert!(crate::approval::Approval::from_run_click(&review, "").is_err());
+}

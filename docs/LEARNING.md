@@ -59,3 +59,12 @@
 4. Borrowed strings allow validating citation ranges without copying prose.
 5. A parsed URL lets the launcher enforce a scheme allowlist before opening.
 6. Numbering is stable because the view retains the same Arc as the answer.
+
+## P6 — Read-only system tools
+
+1. One channel carries display changes and on-demand reads.
+2. A oneshot sender routes a snapshot back to exactly one requester.
+3. The Tools trait can return observations but has no method for mutation.
+4. Enum variants close off unrecognized model actions at decode time.
+5. A bounded observation vector counts tool calls independently of retries.
+6. A scripted provider tests the loop without a model, network or real process.

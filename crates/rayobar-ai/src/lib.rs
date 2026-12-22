@@ -65,4 +65,6 @@ pub mod mock {
         assert_eq!(mock.0.lock().unwrap().len(), 1);
     }
 }
+pub mod agent_loop;
 pub mod privacy;
+pub mod tools;

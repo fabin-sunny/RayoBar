@@ -33,3 +33,11 @@ Brave and Tavily use RAYOBAR_BRAVE_KEY and RAYOBAR_TAVILY_KEY. DuckDuckGo HTML
 is best effort. Enter `? rust ownership` and press Enter. Each attempt shows
 the destination and redacted query. A configured model receives snippets
 only. Clicking a source opens it in the default browser outside RayoBar.
+
+## Explain a symptom
+
+With a model configured, type `/explain why is the fan loud?` and press Enter.
+Allow up to six local observations. With cloud inference, each new payload
+needs review. AI commands can stay disabled for diagnosis. The Processes
+panel also offers **End…** to prepare a separate termination review. Enable
+commands to use it. Cancel the review to leave the process alone.

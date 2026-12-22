@@ -23,6 +23,7 @@ pub struct Job {
 }
 #[derive(Debug, Clone)]
 pub enum Event {
+    Explanation(String, Option<Arc<Review>>),
     Page(Arc<rayobar_web::Page>),
     Link(usize),
     Payload(String, mpsc::Sender<()>),
@@ -42,6 +43,7 @@ pub enum Event {
 }
 #[derive(Default)]
 pub struct Flow {
+    explanation: Option<String>,
     page: Option<Arc<rayobar_web::Page>>,
     payload: Option<(String, mpsc::Sender<()>)>,
     pub id: u64,
@@ -71,7 +73,10 @@ impl Flow {
         }
     }
     pub fn active(&self) -> bool {
-        self.page.is_some() || self.review.is_some() || !self.status.is_empty()
+        self.explanation.is_some()
+            || self.page.is_some()
+            || self.review.is_some()
+            || !self.status.is_empty()
     }
     pub fn submit(&mut self, mode: Mode, prompt: &str) {
         if self.active() {
@@ -106,6 +111,11 @@ impl Flow {
     }
     pub fn update(&mut self, event: Event) -> Effect {
         match event {
+            Event::Explanation(text, r) if self.cancel.is_some() => {
+                self.reset();
+                self.explanation = Some(text);
+                self.review = r
+            }
             Event::Page(p) if self.cancel.is_some() => {
                 self.reset();
                 self.page = Some(p)
@@ -229,6 +239,14 @@ pub fn view(f: &Flow) -> Element<'_, Message> {
             .push(text("What will be sent").size(20))
             .push(text(s).font(Font::MONOSPACE).size(13));
         actions = actions.push(button("Send once").on_press(msg(Event::Send(tx.clone()))));
+    }
+    if let Some(text_body) = &f.explanation {
+        body = body
+            .push(text("System explanation").size(19))
+            .push(text(text_body));
+        if f.review.is_some() {
+            body = body.push(text("Proposed change · check before running").size(14));
+        }
     }
     if let Some(p) = &f.page {
         body = body.push(text(&p.answer).size(17));

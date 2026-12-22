@@ -119,10 +119,26 @@ impl Bar {
             }
             Message::Activate(Action::Open)
                 if self.visible
-                    && matches!(Mode::detect(&self.query), Mode::Command | Mode::Web) =>
+                    && matches!(
+                        Mode::detect(&self.query),
+                        Mode::Command | Mode::Web | Mode::Explain
+                    ) =>
             {
-                self.flow
-                    .submit(Mode::detect(&self.query), self.query[1..].trim());
+                self.flow.submit(
+                    Mode::detect(&self.query),
+                    self.query[Mode::detect(&self.query).prefix().trim().len()..].trim(),
+                );
+                Effect::None
+            }
+            Message::Terminate(pid)
+                if self.metrics()
+                    && self.panel == Panel::Processes
+                    && self
+                        .snapshot
+                        .as_ref()
+                        .is_some_and(|s| s.processes.iter().any(|p| p.pid == pid)) =>
+            {
+                self.flow.submit(Mode::Metrics, &pid.to_string());
                 Effect::None
             }
             Message::Panel(panel) => {

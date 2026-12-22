@@ -8,3 +8,25 @@ pub mod sensors;
 pub mod single_instance;
 #[cfg(feature = "desktop")]
 pub mod window;
+
+/// Keep listener diagnostics local and minimal. Return port numbers only, with
+/// neither client addresses nor details about established connections.
+pub fn listening_ports() -> Option<Vec<u16>> {
+    #[cfg(windows)]
+    use netstat2::iterate_sockets_info as enumerate;
+    #[cfg(not(windows))]
+    use netstat2::iterate_sockets_info_without_pids as enumerate;
+    use netstat2::{AddressFamilyFlags as AF, ProtocolFlags, ProtocolSocketInfo, TcpState};
+    let sockets = enumerate(AF::IPV4 | AF::IPV6, ProtocolFlags::TCP).ok()?;
+    let mut ports: Vec<_> = sockets
+        .flatten()
+        .filter_map(|s| match s.protocol_socket_info {
+            ProtocolSocketInfo::Tcp(t) if t.state == TcpState::Listen => Some(t.local_port),
+            _ => None,
+        })
+        .take(256)
+        .collect();
+    ports.sort_unstable();
+    ports.dedup();
+    Some(ports)
+}

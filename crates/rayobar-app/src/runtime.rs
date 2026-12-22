@@ -34,7 +34,7 @@ impl Boot {
         let monitor = Monitor::start(move |panel, sample| {
             let _ = events.try_send(Message::Metrics(panel, sample));
         })?;
-        let (jobs, replies) = crate::jobs::start(&config, paths, rt)?;
+        let (jobs, replies) = crate::jobs::start(&config, paths, rt, monitor.clone())?;
         Ok(Self {
             jobs,
             replies: RefCell::new(Some(replies)),

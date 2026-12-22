@@ -80,6 +80,9 @@ fn processes(bar: &Bar, s: &Snapshot, compact: bool) -> Element<'static, Message
         3 => items.sort_by_key(|p| std::cmp::Reverse(p.network)),
         _ => {}
     }
+    if !compact {
+        header = header.push(text("Review").width(66).size(12));
+    }
     let mut rows = column![header].spacing(7);
     if items.is_empty() {
         rows = rows.push(text("n/a"));
@@ -91,7 +94,7 @@ fn processes(bar: &Bar, s: &Snapshot, compact: bool) -> Element<'static, Message
             .filter(|c| !c.is_control())
             .take(23)
             .collect();
-        rows = rows.push(row![
+        let mut entry = row![
             text(format!("{name} · {}", p.pid)).size(13).width(Fill),
             text(pct(p.cpu)).width(92).size(13),
             text(size(p.memory)).width(92).size(13),
@@ -101,7 +104,19 @@ fn processes(bar: &Bar, s: &Snapshot, compact: bool) -> Element<'static, Message
             text(p.network.map_or_else(|| "n/a".into(), size))
                 .width(92)
                 .size(13)
-        ]);
+        ];
+        if !compact {
+            entry = entry.push(
+                button(text("End…").size(12))
+                    .width(66)
+                    .style(button::secondary)
+                    .on_press_maybe(
+                        (p.pid > 1 && p.pid != std::process::id())
+                            .then_some(Message::Terminate(p.pid)),
+                    ),
+            );
+        }
+        rows = rows.push(entry);
     }
     rows.into()
 }
