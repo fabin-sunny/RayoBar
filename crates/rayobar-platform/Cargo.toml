@@ -23,15 +23,16 @@ rayobar-core.workspace = true
 iced = { workspace = true, optional = true }
 tokio.workspace = true
 tracing.workspace = true
-global-hotkey = {version="0.11",optional=true}
 interprocess = { version = "2.4", features = ["tokio"] }
 memmap2 = "0.9"
 
 [features]
-desktop = ["dep:keyring","dep:notify-rust","dep:iced","dep:ashpd","dep:x11rb","dep:global-hotkey"]
+ntfs=["dep:usn-journal-rs"]
+desktop = ["dep:keyring","dep:notify-rust","dep:iced","dep:ashpd","dep:x11rb","dep:global-hotkey","dep:x11-hotkey"]
 wayland-layershell = ["desktop","dep:wayland-client"]
 
 [target.'cfg(target_os = "linux")'.dependencies]
+x11-hotkey = {package="global-hotkey", version="0.11.0", path="vendor/global-hotkey", optional=true}
 ashpd = { optional = true, version = "0.14", features = ["global_shortcuts"] }
 freedesktop-desktop-entry = { version = "0.8", default-features = false }
 libc = "0.2"
@@ -44,6 +45,8 @@ path = "../../tests/integration/ipc_e2e.rs"
 
 [target.'cfg(windows)'.dependencies]
 winreg="0.56"
-windows-sys = { version = "0.101", features = ["Win32_UI_WindowsAndMessaging","Win32_Graphics_Gdi","Win32_System_Threading","Win32_System_Performance","Win32_System_Power","Win32_Storage_FileSystem"] }
+usn-journal-rs = {version="0.5", optional=true}
+global-hotkey = {version="0.11",optional=true}
+windows-sys = { version = "0.101", features = ["Win32_UI_Shell","Win32_UI_WindowsAndMessaging","Win32_Graphics_Gdi","Win32_System_Threading","Win32_System_Performance","Win32_System_Power","Win32_Storage_FileSystem"] }
 ignore.workspace = true
 windows = { version = "0.101", features = ["Management_Deployment","Foundation_Collections","ApplicationModel_Core","ApplicationModel","Win32_System_WinRT"] }

@@ -1,9 +1,5 @@
 # Performance
 
-Still to measure are release size, cold start, hidden and indexed
-RSS, warm hotkey p95, and end-to-end latency with hardware,
-renderer, sample count and measurement method. Compare CPU and GPU on the same
-host before selecting a measured default.
 
 ## P2 filename index
 
@@ -37,3 +33,75 @@ sampled Panel::Overview five times, sleeping one second after each sample. The
 first sample initialized deltas. Reading VmRSS from /proc/self/status after the
 fifth sleep gave 3,476 KiB with sysinfo multithread disabled and 4,980 KiB
 enabled. One run each, sampler only. Default to single-threaded refresh.
+
+## P8 desktop measurements
+
+On the same Fedora host, the same debug executable built with the optional
+gpu feature ran twice on a separate 1160 × 840 Xwayland display. Each run
+used new XDG directories, one empty root, no providers or alerts, disabled
+focus-loss hiding and an unavailable session bus. The two rows are one run
+each, with 25 warm Ctrl+Space cycles each. Other compilation was active.
+Use these as machine-specific observations. They are sensitive to load.
+
+| Backend | Cold map | Warm median | Warm p95 | Hidden RSS | CPU over 5 s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| tiny-skia | 171 ms | 21 ms | 66 ms | 53,936 KiB | 0.20% |
+| wgpu | 3,283 ms | 20 ms | 45 ms | 127,412 KiB | 0.00% |
+
+Choose tiny-skia by default because startup and resident cost matter for
+a mostly hidden launcher. The warm latency target was missed on this CPU
+run. The wgpu process loaded both Radeon and software Vulkan drivers.
+Adapter selection was not captured, so this measures the wgpu backend
+without establishing which device rendered the surface.
+
+Cold timing starts just before launching a new process. It does not flush the
+OS page cache. Warm timing starts before invoking xdotool to send Ctrl+Space
+with zero key delay. Timing ends at the first successful visible-window search
+by PID and title. This includes subprocess and X11 scheduling overhead and
+measures mapping, not completed paint. P95 is the 24th ordered time out of
+25. CPU uses deltas of process user and system ticks divided by clock ticks
+per second and a five-second interval. Zero means no ticks at this resolution.
+
+A separate CPU-only debug process indexed 100,000 empty files in one flat
+folder. names.idx was 3,888,911 bytes. Hidden RSS before trim was 68,352 KiB.
+After a one-minute idle threshold RSS was 64,292 KiB. Both five-second samples
+recorded zero ticks. The first post-trim hotkey mapped a new window in 31 ms
+and a query found record-100000. The watcher and allocator retain memory.
+A follow-up CPU-only debug run with an empty root under concurrent builds
+measured a 2,056 ms cold map, 26 ms warm median, 66 ms p95 and 42,228 KiB RSS.
+
+### Reproduce
+
+On a Wayland desktop with Xwayland and xdotool installed, from the repository
+root run the following. The script starts a private X server, creates temporary
+config and cache directories, and sends input only to that server.
+
+```sh
+cargo build --locked --features gpu
+scripts/measure_x11.sh target/debug/rayobar cpu
+scripts/measure_x11.sh target/debug/rayobar gpu
+cargo build --locked --release
+scripts/measure_x11.sh target/release/rayobar cpu
+```
+
+For a resident already running, hide it and run `cargo xtask measure-rss`.
+Supply the PID as a final argument when several instances exist.
+
+### X11 wakeup change
+
+The first release build at opt-level 3, before the X11 change, was 19,835,728
+bytes. An empty-root run mapped cold in 184 ms. Hidden memory was 23,280 KiB
+and CPU was 0.20% over five seconds. Warm median was 60 ms and p95 was 67 ms.
+
+Inspection of global-hotkey 0.11.0 found an unconditional 50 ms sleep after
+draining the X11 event queue. The Linux backend now waits for X11 socket
+readiness with that same timeout. Two unpatched CPU-only debug runs measured
+59 ms and 70 ms warm p95. The patched debug run measured 21 ms median and
+26 ms p95, 49,268 KiB hidden and 0.20% CPU. Each used 25 cycles. During
+compilation the patched debug cold map still took 1,983 ms. X11 measurements
+do not establish latency on Windows or native Wayland.
+
+For the pre-patch binary, changing only the final crate and LTO invocation
+to `cargo rustc --release --locked -p rayobar-app --bin rayobar -- -Copt-level=s`
+reduced size to 18,847,816 bytes. Dependencies retained their level 3 builds.
+We keep the requested level 3 profile as the default.

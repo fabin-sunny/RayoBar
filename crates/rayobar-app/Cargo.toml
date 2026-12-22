@@ -30,6 +30,7 @@ tokio.workspace = true
 tracing.workspace = true
 
 [features]
+content=["rayobar-search/content"]
 local-inproc=["rayobar-ai/local-inproc"]
 gpu = ["iced/wgpu"]
 nvidia = ["rayobar-metrics/nvidia"]

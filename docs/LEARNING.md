@@ -78,3 +78,13 @@
 5. Typed TOML validation runs on startup and again before a save.
 6. Instant models alert durations and cooldowns without trusting wall time.
 7. A feature gate keeps native inference dependencies out of normal builds.
+
+## P8 — Measurement and optional work
+
+1. A feature flag keeps large dependencies out of ordinary binaries.
+2. An immutable baseline and cheap Arc clones make cache release predictable.
+3. The idle generation prevents a stale timer from closing a newly shown bar.
+4. A bounded reader enforces content limits even if a file grows during a read.
+5. A RAM index avoids persisting extracted text.
+6. A Windows-only binary isolates the privilege boundary from the GUI.
+7. End-to-end timing includes scheduling, IPC or input and display work that microbenchmarks omit.

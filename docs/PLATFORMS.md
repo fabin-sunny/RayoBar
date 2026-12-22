@@ -22,3 +22,28 @@ Start `rayobar --hidden` once at sign-in, then bind `rayobar toggle` using an ab
 1. Set roots to a temporary folder and launch RayoBar. Type part of a filename, rename the file from a terminal and verify the results update while the bar is open.
 2. Try a localized application name, a partial path and an excluded folder. Verify the selected row, clipboard and reveal actions.
 3. On Windows, try both a Start Menu shortcut and a packaged application. On Linux, try a Flatpak or Snap export if installed. Check terminal launching in a path with spaces.
+
+### Optional Windows NTFS snapshot
+
+1. Start RayoBar normally once. Set search.windows_fast_index to true
+   and select narrow local roots. Quit the resident. Run `rayobar doctor`
+   to find the cache path. The directory must belong to your account.
+2. Build `cargo build --release -p rayobar-indexerd`. Check the executable
+   location and trust its parent directory before elevating.
+3. In an administrator **Command Prompt** for the same account, run
+   `rayobar-indexerd.exe --confirm-read-ntfs C > "%LOCALAPPDATA%\RayoBar\cache\ntfs.jsonl"`.
+   Substitute the drive letter and cache directory if necessary. Use
+   cmd.exe for byte-preserving redirection. Protect this filename export.
+4. Close the administrator prompt. Run RayoBar as a normal user. The initial
+   snapshot is a hint. A regular scan still runs to establish watches and
+   correct stale names. Repeat the export to update the startup hint.
+   To disable it, clear the flag and remove the exported file.
+5. Check cancellation at UAC, a disabled journal, missing or truncated
+   output, excluded folders, a rename during export and a low-permission
+   account. The resident refuses an elevated token. Never elevate the UI.
+
+This is a manual snapshot helper, not a privileged service. It requires an
+existing journal. The helper checks it twice and reads changes during MFT
+enumeration. The underlying library's iterator may recreate the journal if
+another administrator removes it between the last check and iterator setup.
+Do not run during volume maintenance.

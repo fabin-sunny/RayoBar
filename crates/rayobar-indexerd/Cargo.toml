@@ -8,3 +8,9 @@ publish = false
 
 [lints]
 workspace = true
+
+[target.'cfg(windows)'.dependencies]
+rayobar-core.workspace=true
+rayobar-search.workspace=true
+rayobar-platform={workspace=true,features=["ntfs"]}
+serde_json.workspace=true

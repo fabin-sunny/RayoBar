@@ -1,0 +1,40 @@
+[package]
+name = "global-hotkey"
+version = "0.11.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[features]
+serde = ["dep:serde"]
+tracing = ["dep:tracing"]
+
+[dependencies]
+rustix = { version = "1", features = ["event"] }
+[dependencies.crossbeam-channel]
+version = "0.5"
+
+[dependencies.keyboard-types]
+version = "0.8"
+
+[dependencies.once_cell]
+version = "1"
+
+[dependencies.serde]
+version = "1"
+features = ["derive"]
+optional = true
+
+[dependencies.thiserror]
+version = "2"
+
+[dependencies.tracing]
+version = "0.1"
+optional = true
+
+[target.'cfg(any(target_os = "linux", target_os = "dragonfly", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd"))'.dependencies.x11rb]
+version = "0.13.1"
+features = ["xkb"]
+
+[target.'cfg(any(target_os = "linux", target_os = "dragonfly", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd"))'.dependencies.xkeysym]
+version = "0.2.1"

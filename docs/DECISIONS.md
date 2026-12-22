@@ -59,3 +59,10 @@
 - Privacy changes take effect in the serial job worker on save. Both cloud-enabled modes require an explicit Send once click for every request, including retries. Cloud allowed authorizes configuring cloud services while preserving preview consent. Offline disables HTTP even on loopback.
 - Use notify-rust for desktop alerts, winreg for the per-user Windows Run entry and an XDG autostart file on Linux. Background checks run at ten-second intervals only with alerts enabled. A 15-minute cooldown applies to each category. Keep temperatures from unknown or GPU-only sensors out of CPU alerts.
 - Local inference is an opt-in llama-cpp-2 build. Accept a trusted local GGUF, cap the context at 4,096 tokens and output at 1,024, use two CPU threads, serialize model lifetimes and release memory between requests. The generic instruction prompt may require a compatible instruct model. JSON validation stays mandatory.
+
+## P8
+
+- Make Tantivy optional and RAM-only. Use a single writer thread, a narrow extension allowlist and byte caps. Search on an explicit content: prefix so filename typing never triggers reading documents.
+- Use usn-journal-rs behind the Windows helper feature. Require the setting and a second explicit CLI switch. Use a manually launched helper with stdout redirection to avoid a persistent elevated process and arbitrary output paths in privileged code. The normal resident validates scope, path ancestry and a completion marker before accepting a snapshot. Continue nonprivileged reconciliation.
+- Trim by sending separate messages to the query and index workers. Drop mappings but keep the kernel watches registered. A generation number invalidates pending timeouts after a show. A resumed scan reconciles changes accumulated during sleep.
+- The upstream global-hotkey 0.11.0 X11 event loop always sleeps 50 ms. After measuring p95 above our target, keep its Linux sources under rayobar-platform/vendor with original licenses and use rustix poll on the X11 connection in place of that sleep. The same timeout handles non-X11 channel work. Windows still uses the registry release. Retest when updating the library.

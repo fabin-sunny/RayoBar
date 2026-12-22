@@ -9,6 +9,7 @@ use std::{
 
 #[derive(Clone, Hash)]
 pub struct Rules {
+    pub fast: bool,
     pub roots: Vec<PathBuf>,
     excludes: Vec<PathBuf>,
     hidden: bool,
@@ -33,6 +34,7 @@ impl Rules {
             })
             .collect();
         Self {
+            fast: cfg!(windows) && config.windows_fast_index,
             roots,
             excludes,
             hidden: config.include_hidden,

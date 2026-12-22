@@ -53,3 +53,36 @@ fn changes_under_one_second() {
     fs::remove_file(b).unwrap();
     wait(|idx| idx.all().next().is_none());
 }
+
+#[test]
+fn a_rescan_after_trim_includes_changes_while_asleep() {
+    let dir = tempfile::tempdir().unwrap();
+    let paths = Paths {
+        home: dir.path().join("home"),
+        cache: dir.path().join("cache"),
+        data: dir.path().join("data"),
+        config: dir.path().join("config"),
+    };
+    fs::create_dir(&paths.home).unwrap();
+    let (tx, rx) = mpsc::channel();
+    let guard = watcher::start(
+        Rules::new(&Config::parse("").unwrap().search, &paths),
+        paths.cache.join("names.idx"),
+        move |index, _| {
+            let _ = tx.send(index);
+        },
+    )
+    .unwrap();
+    let next = || rx.recv_timeout(Duration::from_secs(5)).unwrap();
+    assert!(next().base.is_some());
+    guard.trim();
+    assert!(next().base.is_none());
+    fs::write(paths.home.join("new.txt"), "data").unwrap();
+    guard.resume();
+    for _ in 0..3 {
+        if next().all().any(|(p, _)| p.ends_with("new.txt")) {
+            return;
+        }
+    }
+    panic!("post-trim scan did not find new file")
+}

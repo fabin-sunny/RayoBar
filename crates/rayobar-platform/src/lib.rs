@@ -41,3 +41,12 @@ pub fn notify(message: &str) {
         .body(message)
         .show();
 }
+
+#[cfg(windows)]
+pub fn elevated() -> bool {
+    // SAFETY: This reads membership of the current token and takes no pointers.
+    unsafe { windows_sys::Win32::UI::Shell::IsUserAnAdmin() != 0 }
+}
+
+#[cfg(all(windows, feature = "ntfs"))]
+pub mod ntfs;

@@ -36,6 +36,13 @@ pub fn print(paths: &Paths, c: &Config, session: Session) {
         "Index: sorted filenames, {bytes} bytes, {} root(s)",
         c.search.roots.len()
     );
+    println!("Cache: {}", paths.cache.display());
+    println!(
+        "Content feature: {} ({} folders), NTFS snapshot enabled: {}",
+        cfg!(feature = "content"),
+        c.search.content_search_folders.len(),
+        cfg!(windows) && c.search.windows_fast_index
+    );
     let adapters = rayobar_metrics::gpu::Devices::default().sample();
     println!(
         "GPU sensors: {}",

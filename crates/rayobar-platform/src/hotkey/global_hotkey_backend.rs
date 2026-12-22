@@ -1,5 +1,5 @@
 //! Keep the registration alive on the thread that will pump the Windows message loop.
-use super::HotKey;
+use super::{HotKey, global_hotkey};
 use global_hotkey::{GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState};
 use rayobar_core::events::Intent;
 use tokio::sync::mpsc::Sender;

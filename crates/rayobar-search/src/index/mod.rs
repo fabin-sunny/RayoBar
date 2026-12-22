@@ -1,7 +1,7 @@
 //! The mapped baseline stays immutable. Changed paths shadow it until the next compaction.
 pub mod exclude;
 pub mod store;
-mod walker;
+pub(crate) mod walker;
 pub mod watcher;
 
 use std::{collections::HashMap, sync::Arc};

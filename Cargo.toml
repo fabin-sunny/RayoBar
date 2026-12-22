@@ -1,5 +1,6 @@
 [workspace]
 resolver = "3"
+exclude = ["crates/rayobar-platform/vendor/global-hotkey"]
 members = ["crates/*", "xtask"]
 default-members = ["crates/rayobar-app"]
 

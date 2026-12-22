@@ -1,5 +1,7 @@
 //! The UI sends only the latest query. Indexing and ranking own separate threads so
 //! a cold scan never stalls the launcher or delays application matches.
+#[cfg(feature = "content")]
+mod content;
 pub mod frecency;
 pub mod index;
 pub mod rank;
@@ -28,6 +30,7 @@ pub struct Hit {
 
 #[derive(Clone, Debug)]
 pub enum Update {
+    Notice(String, &'static str),
     Results {
         query: String,
         hits: Vec<Hit>,
@@ -38,6 +41,7 @@ pub enum Update {
 }
 
 enum Request {
+    Trim,
     Query(String),
     Snapshot(Index, bool),
     Opened(String),
@@ -46,7 +50,7 @@ enum Request {
 pub struct Engine {
     tx: mpsc::Sender<Request>,
     revision: Arc<AtomicU64>,
-    _guard: watcher::Guard,
+    guard: watcher::Guard,
 }
 
 impl Drop for Engine {
@@ -72,6 +76,12 @@ impl Engine {
                 let _ = snapshots.send(Request::Snapshot(idx, hint));
             },
         )?;
+        #[cfg(feature = "content")]
+        let content_rules = {
+            let mut c = settings.clone();
+            c.roots = c.content_search_folders.clone();
+            Rules::new(&c, paths)
+        };
         let home = paths.home.clone();
         let usage = paths.data.join("usage.json");
         std::thread::Builder::new()
@@ -81,10 +91,20 @@ impl Engine {
                 let mut history = frecency::History::load(&usage);
                 let mut index = Index::default();
                 let mut query = String::new();
+                #[cfg(feature = "content")]
+                let mut text = content::Content::default();
                 while let Ok(first) = rx.recv() {
                     for request in std::iter::once(first).chain(rx.try_iter()) {
                         match request {
                             Request::Stop => return,
+                            Request::Trim => {
+                                index = Index::default();
+                                query.clear();
+                                #[cfg(feature = "content")]
+                                {
+                                    text = content::Content::default();
+                                }
+                            }
                             Request::Query(q) => query = q,
                             Request::Snapshot(snapshot, hint) => {
                                 if hint {
@@ -106,6 +126,31 @@ impl Engine {
                     }
                     let version = current.load(Ordering::Relaxed);
                     let cancel = || current.load(Ordering::Relaxed) != version;
+                    if let Some(q) = query.strip_prefix("content:") {
+                        #[cfg(feature = "content")]
+                        let result = if content_rules.roots.is_empty() {
+                            Err("Add content_search_folders in settings")
+                        } else {
+                            text.search(&content_rules, q, cancel)
+                                .map_err(|_| "Content search failed or query invalid")
+                        };
+                        #[cfg(not(feature = "content"))]
+                        let result: Result<Vec<Hit>, &str> = {
+                            let _ = q;
+                            Err("Content search requires the content feature")
+                        };
+                        if !cancel() {
+                            emit(match result {
+                                Ok(hits) => Update::Results {
+                                    query: query.clone(),
+                                    hits,
+                                    complete: true,
+                                },
+                                Err(message) => Update::Notice(query.clone(), message),
+                            })
+                        }
+                        continue;
+                    }
                     for quick in [true, false] {
                         let hits = rank::search(&query, &index, &apps, &history, quick, cancel);
                         if cancel() {
@@ -124,10 +169,18 @@ impl Engine {
         Ok(Self {
             tx,
             revision,
-            _guard: guard,
+            guard,
         })
     }
 
+    pub fn trim(&self) {
+        self.revision.fetch_add(1, Ordering::Relaxed);
+        let _ = self.tx.send(Request::Trim);
+        self.guard.trim();
+    }
+    pub fn resume(&self) {
+        self.guard.resume()
+    }
     pub fn query(&self, value: String) {
         self.revision.fetch_add(1, Ordering::Relaxed);
         let _ = self.tx.send(Request::Query(value));

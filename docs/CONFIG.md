@@ -66,3 +66,22 @@ The optional `--features local-inproc` build needs CMake, libclang and a C++
 compiler. Select Local GGUF and enter the absolute path to a trusted instruct
 model. No model is bundled. Cancelling discards the response, but a native
 generation already in progress can continue until the output cap.
+
+## Memory and optional search modes
+
+`general.idle_trim_minutes` defaults to 0. A positive number drops the
+hidden window, mapped names and in-memory content index after that many
+minutes. The watcher remains registered. Showing again reads the cache and
+reconciles it with a filesystem scan.
+
+Build with `cargo build --release --features content`, then list absolute
+folders or home-relative folders in `search.content_search_folders`.
+Enter `content:phrase` to run a Tantivy query. This is explicit and local.
+The RAM index includes UTF-8 md, txt, rs, toml, csv, json, log and rst files
+up to 512 KiB each with a total input budget of 64 MiB. It refreshes on
+demand after 60 seconds. It skips symlink entries. A large tree can take
+time to enumerate. Use small, trusted folders without credentials.
+
+A build with `--features gpu` includes both graphics backends.
+`general.renderer` accepts auto, cpu or gpu. Auto uses tiny-skia unless
+ICED_BACKEND is set. A CPU-only build reports a clear error for gpu.

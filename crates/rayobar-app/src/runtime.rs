@@ -91,7 +91,8 @@ impl Boot {
                 rx.recv().await.map(|value| (value, rx))
             }))
         });
-        (bar, Task::batch([task, search, metrics, replies]))
+        let trim = idle(&bar);
+        (bar, Task::batch([task, search, metrics, replies, trim]))
     }
 }
 
@@ -144,5 +145,18 @@ pub fn browser(url: String) -> Task<Message> {
                 Message::Opened(Err("Browser unavailable".into()))
             }
         },
+    )
+}
+
+/// One sleeping timer per hide. A generation rejects old timeouts after a show.
+pub fn idle(bar: &Bar) -> Task<Message> {
+    if bar.trim_minutes == 0 {
+        return Task::none();
+    }
+    let epoch = bar.epoch;
+    let secs = u64::from(bar.trim_minutes) * 60;
+    Task::perform(
+        async move { tokio::time::sleep(std::time::Duration::from_secs(secs)).await },
+        move |_| Message::Idle(epoch),
     )
 }

@@ -35,6 +35,8 @@ fn main() -> Result<()> {
             .context("cannot reach RayoBar, start rayobar first");
     }
     let config = Config::load(&paths.config).with_context(|| paths.config.display().to_string())?;
+    #[cfg(feature = "gpu")]
+    rayobar_platform::window::choose_renderer(config.general.renderer);
     let key: HotKey = config
         .general
         .hotkey
@@ -61,6 +63,10 @@ fn main() -> Result<()> {
         Action::Start(show) => show,
         _ => bail!("invalid startup action"),
     };
+    #[cfg(windows)]
+    if rayobar_platform::elevated() {
+        bail!("Run RayoBar as a normal user. Only rayobar-indexerd supports elevation.")
+    }
     let listener = match rt.block_on(async { single_instance::bind(&name) }) {
         Ok(listener) => listener,
         Err(error) => {

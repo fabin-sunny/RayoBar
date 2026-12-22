@@ -64,7 +64,14 @@ fn activate(id: Id, wayland: bool) -> Task<Message> {
 
 fn update(s: &mut State, message: Message) -> Task<Message> {
     let previous = s.bar.height();
-    let task = match s.bar.update(message) {
+    let effect = s.bar.update(message);
+    let timer = if effect == Effect::Hide {
+        runtime::idle(&s.bar)
+    } else {
+        Task::none()
+    };
+    let task = match effect {
+        Effect::Trim => s.window.take().map_or_else(Task::none, window::close),
         Effect::Link(url) => runtime::browser(url),
         Effect::Launch(action, hit) => runtime::launch(action, hit),
         Effect::Quit => iced::exit(),
@@ -89,6 +96,7 @@ fn update(s: &mut State, message: Message) -> Task<Message> {
         Effect::Focus => runtime::focus(),
         Effect::None => Task::none(),
     };
+    let task = Task::batch([task, timer]);
     if previous != s.bar.height()
         && let Some(id) = s.window
     {

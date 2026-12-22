@@ -13,11 +13,21 @@ use std::{
 };
 
 enum Change {
+    Trim,
+    Resume,
     Path(PathBuf, bool),
     Rescan,
     Stop,
 }
 pub struct Guard(mpsc::Sender<Change>);
+impl Guard {
+    pub fn trim(&self) {
+        let _ = self.0.send(Change::Trim);
+    }
+    pub fn resume(&self) {
+        let _ = self.0.send(Change::Resume);
+    }
+}
 impl Drop for Guard {
     fn drop(&mut self) {
         let _ = self.0.send(Change::Stop);
@@ -66,6 +76,12 @@ pub fn start(
                     },
                     false,
                 );
+            }
+            #[cfg(windows)]
+            if rules.fast
+                && let Ok(index) = import(&cache, &rules)
+            {
+                publish(index, false);
             }
             let backend = RecommendedWatcher::new(
                 move |event: notify::Result<notify::Event>| {
@@ -116,7 +132,32 @@ pub fn start(
             let mut index = Index::default();
             let mut rebuild = true;
             let mut hinted = false;
+            let mut suspended = false;
             loop {
+                if suspended {
+                    index = Index::default();
+                    publish(index.clone(), false);
+                    loop {
+                        match rx.recv() {
+                            Ok(Change::Resume) => {
+                                suspended = false;
+                                rebuild = true;
+                                break;
+                            }
+                            Err(_) | Ok(Change::Stop) => return,
+                            _ => (),
+                        }
+                    }
+                    if let Ok(base) = Store::load(&cache, rules.scope()) {
+                        publish(
+                            Index {
+                                base: Some(Arc::new(base)),
+                                ..Index::default()
+                            },
+                            false,
+                        );
+                    }
+                }
                 if rebuild {
                     let entries = rules.roots.iter().flat_map(|root| scan(root)).collect();
                     match baseline(&cache, &rules, entries) {
@@ -160,12 +201,22 @@ pub fn start(
                 for change in std::iter::once(first).chain(rx.try_iter().take(4096)) {
                     match change {
                         Change::Stop => return,
+                        Change::Trim => suspended = true,
+                        Change::Resume => {
+                            if suspended {
+                                rebuild = true;
+                            }
+                            suspended = false
+                        }
                         Change::Rescan => rebuild = true,
                         Change::Path(p, tree) if rules.permits(&p) => {
                             *paths.entry(p).or_insert(false) |= tree;
                         }
                         _ => {}
                     }
+                }
+                if suspended {
+                    continue;
                 }
                 if paths.len() > 1024
                     || index.changes.len() > 8192
@@ -206,4 +257,52 @@ pub fn start(
             }
         })?;
     Ok(guard)
+}
+
+/// Treat the optional snapshot as untrusted, scoped data. A normal rescan
+/// still sets watches, reconciles stale names and covers other drives.
+#[cfg(any(windows, test))]
+fn import(cache: &Path, rules: &Rules) -> std::io::Result<Index> {
+    use std::io::{BufRead, BufReader, ErrorKind, Read};
+    let file = std::fs::File::open(cache.with_file_name("ntfs.jsonl"))?;
+    let mut lines = BufReader::new(file.take(512 * 1024 * 1024)).lines();
+    let invalid = || std::io::Error::from(ErrorKind::InvalidData);
+    if lines.next().transpose()?.as_deref() != Some(&format!("RAYOBAR-NTFS-1 {}", rules.scope())) {
+        return Err(invalid());
+    }
+    let mut entries = vec![];
+    for line in lines {
+        let line = line?;
+        if line == "END" {
+            return baseline(cache, rules, entries);
+        }
+        let (p, dir): (String, bool) = serde_json::from_str(&line).map_err(|_| invalid())?;
+        let path = Path::new(&p);
+        if !path.is_absolute()
+            || path
+                .components()
+                .any(|c| c == std::path::Component::ParentDir)
+            || !rules.permits(path)
+        {
+            return Err(invalid());
+        }
+        entries.push((p, dir));
+    }
+    Err(invalid())
+}
+#[test]
+fn truncated_helper_data_is_rejected() {
+    let temp = tempfile::tempdir().unwrap();
+    let paths = rayobar_core::paths::Paths::discover().unwrap();
+    let rules = Rules::new(
+        &rayobar_core::config::Config::parse("").unwrap().search,
+        &paths,
+    );
+    let file = temp.path().join("ntfs.jsonl");
+    let header = format!("RAYOBAR-NTFS-1 {}\n", rules.scope());
+    std::fs::write(&file, &header).unwrap();
+    let cache = temp.path().join("names.idx");
+    assert!(import(&cache, &rules).is_err());
+    std::fs::write(file, header + "END\n").unwrap();
+    assert!(import(&cache, &rules).is_ok());
 }

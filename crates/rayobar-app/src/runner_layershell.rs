@@ -49,7 +49,14 @@ fn update(s: &mut State, event: Event) -> Task<Event> {
         return Task::none();
     };
     let previous = s.bar.height();
-    let task = match s.bar.update(message) {
+    let effect = s.bar.update(message);
+    let timer = if effect == Effect::Hide {
+        runtime::idle(&s.bar).map(Event::Ui)
+    } else {
+        Task::none()
+    };
+    let task = match effect {
+        Effect::Trim => Task::none(),
         Effect::Link(url) => runtime::browser(url).map(Event::Ui),
         Effect::Launch(action, hit) => runtime::launch(action, hit).map(Event::Ui),
         Effect::Quit => iced::exit(),
@@ -72,6 +79,7 @@ fn update(s: &mut State, event: Event) -> Task<Event> {
         Effect::Show | Effect::Focus => runtime::focus(),
         Effect::None => Task::none(),
     };
+    let task = Task::batch([task, timer]);
     if previous != s.bar.height()
         && let Some(id) = s.surface
     {

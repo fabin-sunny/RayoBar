@@ -10,6 +10,9 @@ use std::sync::Arc;
 use rayobar_metrics::{Monitor, Panel, Snapshot, history::History};
 
 pub struct Bar {
+    pub trim_minutes: u32,
+    pub epoch: u64,
+    trimmed: bool,
     pub settings: Option<crate::settings::Draft>,
     pub flow: crate::review::Flow,
     pub monitor: Option<Monitor>,
@@ -30,6 +33,7 @@ pub struct Bar {
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Effect {
+    Trim,
     Link(String),
     Launch(Action, Hit),
     Show,
@@ -45,6 +49,9 @@ impl Bar {
             flow: Default::default(),
             settings: None,
             query: String::new(),
+            trim_minutes: options.idle_trim_minutes,
+            epoch: 0,
+            trimmed: false,
             monitor: None,
             panel: Panel::Overview,
             snapshot: None,
@@ -191,6 +198,10 @@ impl Bar {
                 self.hits = hits;
                 Effect::None
             }
+            Message::Search(Update::Notice(q, s)) if self.query == q => {
+                self.status = Some(s.into());
+                Effect::None
+            }
             Message::Search(Update::WatchLimit) => {
                 self.hint = true;
                 Effect::None
@@ -227,7 +238,21 @@ impl Bar {
             Message::Remote(Intent::Quit) => self.flow.quit(),
             Message::Stopped => Effect::Quit,
             Message::Remote(Intent::Toggle) if self.visible => self.transition(Message::Hide),
+            Message::Idle(id) if !self.visible && id == self.epoch => {
+                if let Some(s) = &self.search {
+                    s.trim();
+                }
+                self.trimmed = true;
+                Effect::Trim
+            }
             Message::Remote(intent) => {
+                self.epoch = self.epoch.wrapping_add(1);
+                if self.trimmed
+                    && let Some(s) = &self.search
+                {
+                    s.resume();
+                }
+                self.trimmed = false;
                 if let Intent::Show(Some(mode)) = intent {
                     self.input(mode.prefix().into());
                 }

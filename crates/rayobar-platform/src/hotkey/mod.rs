@@ -1,4 +1,8 @@
 //! Desktop hotkeys emit only toggle intents. A failed grab must leave IPC usable.
+#[cfg(windows)]
+use ::global_hotkey;
+#[cfg(target_os = "linux")]
+use x11_hotkey as global_hotkey;
 mod global_hotkey_backend;
 pub use global_hotkey_backend::register;
 #[cfg(target_os = "linux")]
