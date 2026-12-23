@@ -1,4 +1,4 @@
-<img src="assets/icons/RayoBar.png" alt="RayoBar glass lightning emblem" width="92">
+<img src="assets/icons/RayoBar.png" alt="RayoBar monogram with a cyan cursor" width="92">
 
 # RayoBar
 
