@@ -41,15 +41,21 @@ for a pale surface.
 
 ## Web overviews
 
-Press **Ctrl+,** and select **OpenRouter Free**. Paste a dedicated
+Press **Ctrl+,** and select **AI provider → OpenRouter Free**. Paste a dedicated
 [OpenRouter API key](https://openrouter.ai/settings/keys) in the masked field
-and click **Save preferences**. Type `? why do rainbows form` and press Enter.
+and click **Save changes**. Type `? why do rainbows form` and press Enter.
 Review the search request and then the separate summary request.
-Each **Send once** permits one request. Escape cancels.
+Choose **Full request** to inspect the exact body. Each **Send once** permits
+one request. **Sources only** skips AI and shows the web results. Escape cancels.
+Use **Full details** to see the URLs and full snippets.
+
+[Web search results](docs/screenshots/web-results.png) ·
+[Example overview with sample text](docs/screenshots/overview-example.png)
+ · [Web and privacy settings](docs/screenshots/web-privacy.png)
 
 This preset can summarize web results only. It blocks AI system explanations
 and command planning. The search provider receives your query, and OpenRouter
-and a model provider receive the question and numbered result titles and
+and the selected providers receive the question and numbered result titles and
 snippets. Keep private information out of web queries.
 See [web setup and limits](docs/CONFIG.md#web-answers).
 

@@ -1,12 +1,12 @@
 //! First launch and subsequent edits share one draft. Keep write-only API keys
 //! outside Config so no serialization path can put them in config.toml.
 use crate::{
-    Bar, Effect, Message,
+    Bar, Effect, Message, glass,
     review::{Job, Work},
 };
 use iced::{
     Element, Fill,
-    widget::{button, checkbox, column, row, scrollable, text, text_input},
+    widget::{button, checkbox, column, container, row, scrollable, text, text_input},
 };
 use rayobar_core::config::{Ai, Config, Privacy, Provider, Theme, WebProvider};
 use std::sync::Arc;
@@ -17,8 +17,15 @@ impl std::fmt::Debug for Secret {
         f.write_str("hidden")
     }
 }
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Section {
+    General,
+    Ai,
+    Web,
+}
 #[derive(Clone)]
 pub struct Draft {
+    section: Section,
     pub config: Config,
     pub key: Secret,
     pub folders: String,
@@ -38,6 +45,7 @@ impl Draft {
             .join("; ");
         Self {
             config,
+            section: Section::General,
             folders,
             key: Secret::default(),
             first,
@@ -49,7 +57,9 @@ impl Draft {
 }
 #[derive(Debug, Clone)]
 pub enum Edit {
+    Section(Section),
     Open,
+    OpenWeb,
     Close,
     Save,
     Saved(Result<Arc<Config>, String>),
@@ -72,11 +82,16 @@ pub enum Edit {
 }
 pub fn update(bar: &mut Bar, event: Edit) -> Effect {
     use Edit::*;
+    if matches!(event, OpenWeb) {
+        bar.update(Message::Edit("/settings".into()));
+        return update(bar, Edit::Section(crate::settings::Section::Web));
+    }
     if matches!(event, Open) {
         return bar.update(Message::Edit("/settings".into()));
     }
     if matches!(event, Close) {
-        return bar.update(Message::Edit(String::new()));
+        bar.update(Message::Edit(String::new()));
+        return Effect::Focus;
     }
     let Some(d) = &mut bar.settings else {
         return Effect::None;
@@ -91,6 +106,10 @@ pub fn update(bar: &mut Bar, event: Edit) -> Effect {
     let previous_scope = c.ai.web_only;
     match event {
         Found => d.found = true,
+        Section(s) => {
+            d.section = s;
+            d.status.clear();
+        }
         Save => {
             c.search.roots = d
                 .folders
@@ -121,8 +140,10 @@ pub fn update(bar: &mut Bar, event: Edit) -> Effect {
             d.busy = false;
             match result {
                 Ok(config) => {
+                    let section = d.section;
                     *d = Draft::new((*config).clone(), false);
-                    d.status = "Saved. Restart for hotkey, folders and alerts.".into();
+                    d.section = section;
+                    d.status = "Saved. Restart for shortcut, folder or alert changes.".into();
                     bar.apply_theme(config.general.theme);
                     return Effect::None;
                 }
@@ -185,7 +206,7 @@ pub fn update(bar: &mut Bar, event: Edit) -> Effect {
                 c.web.providers.push(provider)
             }
         }
-        Open | Close => (),
+        Open | OpenWeb | Close => (),
     }
     // A custom URL/model can also match the preset. Keep the visible controls
     // in sync with the enforced scope even before Save.
@@ -200,73 +221,96 @@ pub fn update(bar: &mut Bar, event: Edit) -> Effect {
     Effect::None
 }
 fn pick(label: &'static str, active: bool, event: Edit) -> Element<'static, Message> {
-    button(text(label).size(14))
-        .padding([6, 12])
-        .style(if active {
-            crate::glass::selection
-        } else {
-            button::text
-        })
+    button(text(label).size(13).font(glass::MEDIUM))
+        .padding([7, 12])
+        .style(if active { glass::tab } else { glass::flat })
         .on_press(Message::Prefs(event))
         .into()
 }
-pub fn view(d: &Draft) -> Element<'_, Message> {
-    let c = &d.config;
-    let a = &c.ai;
-    let msg = Message::Prefs;
-    let mut form = column![
-        text(if d.first {
-            "Welcome to RayoBar"
-        } else {
-            "Preferences"
-        })
-        .size(22),
-        text("Shortcut and indexed folders").size(15),
+
+fn label(value: &str) -> iced::widget::Text<'_> {
+    text(value).size(13).font(glass::MEDIUM)
+}
+
+fn help(value: &str) -> iced::widget::Text<'_> {
+    text(value).size(12).style(glass::secondary)
+}
+
+fn input<'a>(
+    hint: &str,
+    value: &str,
+    edit: impl Fn(String) -> Edit + 'a,
+) -> iced::widget::TextInput<'a, Message> {
+    text_input(hint, value)
+        .size(14)
+        .padding([8, 11])
+        .style(glass::field)
+        .on_input(move |s| Message::Prefs(edit(s)))
+}
+
+fn check<'a>(name: &'a str, value: bool, edit: impl Fn(bool) -> Edit + 'a) -> Element<'a, Message> {
+    checkbox(value)
+        .label(name)
+        .size(16)
+        .text_size(14)
+        .spacing(9)
+        .on_toggle(move |v| Message::Prefs(edit(v)))
+        .into()
+}
+
+fn general(d: &Draft) -> Element<'_, Message> {
+    let g = &d.config.general;
+    column![
         row![
-            text_input("Hotkey", &c.general.hotkey)
-                .on_input(|s| Message::Prefs(Edit::Hotkey(s)))
-                .width(155)
-                .padding(8),
-            text_input("Folders separated by ;", &d.folders)
-                .on_input(|s| Message::Prefs(Edit::Folders(s)))
-                .padding(8)
-        ]
-        .spacing(10),
-        text("Appearance").size(15),
-        row![
+            label("Appearance").width(Fill),
             pick(
                 "System",
-                c.general.theme == Theme::System,
+                g.theme == Theme::System,
                 Edit::Theme(Theme::System)
             ),
-            pick(
-                "Light",
-                c.general.theme == Theme::Light,
-                Edit::Theme(Theme::Light)
-            ),
-            pick(
-                "Horizon",
-                c.general.theme == Theme::Dark,
-                Edit::Theme(Theme::Dark)
-            )
+            pick("Light", g.theme == Theme::Light, Edit::Theme(Theme::Light)),
+            pick("Horizon", g.theme == Theme::Dark, Edit::Theme(Theme::Dark))
+        ]
+        .align_y(iced::Center)
+        .spacing(5),
+        column![
+            label("Launcher shortcut"),
+            input("Ctrl+Space", &g.hotkey, Edit::Hotkey),
+            help("On GNOME, change custom shortcuts in Keyboard settings.")
         ]
         .spacing(6),
-        text(if d.found {
-            "AI provider   ·   Local Ollama endpoint detected"
-        } else {
-            "AI provider"
-        })
-        .size(15),
+        column![
+            label("Folders to search"),
+            input("Home or absolute paths", &d.folders, Edit::Folders),
+            help("Separate paths with a semicolon. Leave blank to search apps only.")
+        ]
+        .spacing(6),
+        check("Start hidden at login", g.start_on_login, Edit::Login),
+        check(
+            "Show disk, memory and temperature alerts",
+            d.config.metrics.alerts,
+            Edit::Alerts
+        ),
+    ]
+    .spacing(16)
+    .into()
+}
+
+fn ai(d: &Draft) -> Element<'_, Message> {
+    let a = &d.config.ai;
+    let router = a.openrouter_free();
+    let mut form = column![
+        label("AI provider"),
         row![
             pick(
-                "None",
+                "Off",
                 a.provider == Provider::None,
                 Edit::Provider(Provider::None)
             ),
-            pick("OpenRouter Free", a.openrouter_free(), Edit::OpenRouter),
+            pick("OpenRouter Free", router, Edit::OpenRouter),
             pick(
-                "OpenAI compatible / Ollama",
-                a.provider == Provider::OpenaiCompatible && !a.openrouter_free(),
+                "OpenAI compatible",
+                a.provider == Provider::OpenaiCompatible && !router,
                 Edit::Provider(Provider::OpenaiCompatible)
             ),
             pick(
@@ -277,66 +321,123 @@ pub fn view(d: &Draft) -> Element<'_, Message> {
         ]
         .spacing(6)
     ]
-    .spacing(8);
-    if a.provider != Provider::None {
+    .spacing(12);
+    if a.provider == Provider::None {
+        form = form.push(help(if d.found {
+            "Ollama detected. Choose OpenAI compatible to use it."
+        } else {
+            "Choose a provider for AI answers. Local search and metrics work without one."
+        }));
+    } else {
         if a.provider == Provider::OpenaiCompatible {
-            if !a.openrouter_free() {
+            if !router {
                 form = form.push(
-                    text_input("Server URL", &a.base_url)
-                        .padding(8)
-                        .on_input(|s| Message::Prefs(Edit::Url(s))),
+                    column![
+                        label("Server URL"),
+                        input("https://…", &a.base_url, Edit::Url)
+                    ]
+                    .spacing(6),
                 );
             }
             form = form.push(
-                text_input("API key · leave blank to keep the saved key", &d.key.0)
-                    .secure(true)
-                    .padding(8)
-                    .on_input(|s| Message::Prefs(Edit::Key(Secret(s)))),
+                column![
+                    label("API key"),
+                    input("Leave blank to keep your saved key", &d.key.0, |s| {
+                        Edit::Key(Secret(s))
+                    })
+                    .secure(true),
+                    help("Keys are stored in the system keyring for this server and access level.")
+                ]
+                .spacing(6),
             );
         }
-        if a.openrouter_free() {
+        if router {
+            let blocked = a.offline
+                || a.privacy_mode == Privacy::LocalOnly
+                || d.config.web.providers.is_empty();
+            let scope = column![
+                label("Web overviews only").style(glass::accent),
+                text("OpenRouter receives your question and numbered titles and snippets.")
+                    .size(13),
+                help("No local files, settings, system readings or commands.")
+            ]
+            .spacing(6);
+            let tip = if blocked {
+                text("Web access is off. Check Web & privacy before searching.").style(glass::note)
+            } else {
+                text("Type ? followed by your question, then press Enter.").style(glass::secondary)
+            };
             form = form
-                .push(
-                    text("Web overviews only   ·   No files, system readings or commands").size(14),
-                )
-                .push(
-                    text(
-                        "openrouter.ai  /  openrouter/free   ·   Saved keys stay in the OS keyring",
-                    )
-                    .size(13)
-                    .style(crate::glass::secondary),
-                );
+                .push(container(scope).padding(13).width(Fill).style(glass::card))
+                .push(tip.size(13));
         } else {
-            form = form
-                .push(
-                    text_input("Model name or absolute GGUF path", &a.model)
-                        .padding(8)
-                        .on_input(|s| Message::Prefs(Edit::Model(s))),
-                )
-                .push(
-                    checkbox(a.web_only)
-                        .label("Web overviews only · disable system explanations and commands")
-                        .on_toggle(|v| Message::Prefs(Edit::WebOnly(v))),
-                );
+            let name = if a.provider == Provider::LocalInproc {
+                "GGUF path"
+            } else {
+                "Model"
+            };
+            let model = column![
+                label(name),
+                input("Model name or absolute GGUF path", &a.model, Edit::Model)
+            ]
+            .spacing(6);
+            form=form.push(model)
+                .push(check("Web overviews only",a.web_only,Edit::WebOnly))
+                .push(help("Blocks system explanations and commands. Changing access requires a separate key."));
         }
     }
-    let mut providers = row![].spacing(12);
-    for (k, name) in [
-        (WebProvider::Searxng, "SearXNG"),
-        (WebProvider::Brave, "Brave"),
-        (WebProvider::Tavily, "Tavily"),
-        (WebProvider::Duckduckgo, "DuckDuckGo"),
+    if !a.web_only {
+        form = form.push(check(
+            "Allow command proposals with step-by-step approval",
+            a.commands_enabled,
+            Edit::Commands,
+        ));
+    }
+    form.into()
+}
+
+fn web(d: &Draft) -> Element<'_, Message> {
+    let a = &d.config.ai;
+    let providers = &d.config.web.providers;
+    let mut list = column![].spacing(12);
+    for (kind, name, info) in [
+        (
+            WebProvider::Duckduckgo,
+            "DuckDuckGo",
+            "No search key needed",
+        ),
+        (
+            WebProvider::Searxng,
+            "SearXNG",
+            "Requires a configured server",
+        ),
+        (WebProvider::Brave, "Brave", "Requires a Brave API key"),
+        (WebProvider::Tavily, "Tavily", "Requires a Tavily API key"),
     ] {
-        providers = providers.push(
-            checkbox(c.web.providers.contains(&k))
-                .label(name)
-                .text_size(14)
-                .on_toggle(move |v| Message::Prefs(Edit::Web(k, v))),
+        let position = providers.iter().position(|v| *v == kind);
+        list = list.push(
+            row![
+                container(check(name, position.is_some(), move |v| Edit::Web(kind, v))).width(175),
+                help(info).width(Fill),
+                text(position.map_or(String::new(), |i| format!("#{}", i + 1)))
+                    .size(13)
+                    .style(glass::accent)
+            ]
+            .align_y(iced::Center),
         );
     }
-    form = form
-        .push(text("Privacy   ·   Review every cloud payload").size(15))
-        .push(
+    let explanation = if a.offline {
+        "Offline blocks all provider requests, including local servers."
+    } else if a.privacy_mode == Privacy::LocalOnly {
+        "Local only blocks internet search and cloud AI."
+    } else if providers.is_empty() {
+        "Choose a search provider below to enable web results."
+    } else {
+        "Review each search and AI request separately before sending."
+    };
+    column![
+        column![
+            label("Network access"),
             row![
                 pick(
                     "Local only",
@@ -352,48 +453,74 @@ pub fn view(d: &Draft) -> Element<'_, Message> {
                     "Cloud allowed",
                     a.privacy_mode == Privacy::CloudAllowed,
                     Edit::Privacy(Privacy::CloudAllowed)
-                )
+                ),
             ]
-            .spacing(6),
-        )
-        .push(
-            checkbox(a.offline)
-                .label("Offline · block all provider requests")
-                .on_toggle(|b| Message::Prefs(Edit::Offline(b))),
-        );
-    if !a.web_only && !a.openrouter_free() {
-        form = form.push(
-            checkbox(a.commands_enabled)
-                .label("AI commands · require approval for every step")
-                .on_toggle(|b| Message::Prefs(Edit::Commands(b))),
-        );
-    }
-    form = form
-        .push(text("Web search   ·   Enable in order of preference").size(15))
-        .push(providers)
-        .push(
-            checkbox(c.general.start_on_login)
-                .label("Start hidden at login")
-                .on_toggle(|b| Message::Prefs(Edit::Login(b))),
-        )
-        .push(
-            checkbox(c.metrics.alerts)
-                .label("Notify me of disk, memory and temperature alerts")
-                .on_toggle(|b| Message::Prefs(Edit::Alerts(b))),
-        );
-    column![
-        scrollable(form.width(Fill).padding(iced::Padding::default().right(16))).height(Fill),
-        text(&d.status).size(14),
-        row![
-            button("Back")
-                .style(button::secondary)
-                .on_press(msg(Edit::Close)),
-            button("Save preferences").on_press_maybe((!d.busy).then(|| msg(Edit::Save)))
+            .spacing(5),
+            help(explanation)
         ]
-        .spacing(10)
+        .spacing(8),
+        check("Offline mode", a.offline, Edit::Offline),
+        column![
+            label("Search providers"),
+            help("Select in order of preference. Each fallback asks for permission.")
+        ]
+        .spacing(4),
+        list,
+    ]
+    .spacing(16)
+    .into()
+}
+
+pub fn header(d: &Draft) -> Element<'_, Message> {
+    let mut tabs = row![
+        text(if d.first {
+            "RayoBar settings"
+        } else {
+            "Settings"
+        })
+        .size(18)
+        .font(glass::MEDIUM)
+        .width(Fill)
+    ]
+    .align_y(iced::Center)
+    .spacing(4);
+    for (section, name) in [
+        (Section::General, "General"),
+        (Section::Ai, "AI provider"),
+        (Section::Web, "Web & privacy"),
+    ] {
+        tabs = tabs.push(pick(name, d.section == section, Edit::Section(section)));
+    }
+    tabs.into()
+}
+
+pub fn view(d: &Draft) -> Element<'_, Message> {
+    let form = match d.section {
+        Section::General => general(d),
+        Section::Ai => ai(d),
+        Section::Web => web(d),
+    };
+    column![
+        scrollable(
+            container(form)
+                .width(Fill)
+                .padding(iced::Padding::from([8, 4]).right(16))
+        )
+        .height(Fill),
+        row![
+            help(&d.status).width(Fill),
+            glass::action("Back")
+                .style(glass::quiet)
+                .on_press(Message::Prefs(Edit::Close)),
+            glass::action("Save changes")
+                .on_press_maybe((!d.busy).then_some(Message::Prefs(Edit::Save)))
+        ]
+        .align_y(iced::Center)
+        .spacing(8)
     ]
     .height(420)
-    .spacing(9)
+    .spacing(8)
+    .padding(iced::Padding::default().bottom(6))
     .into()
 }
 

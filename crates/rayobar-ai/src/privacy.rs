@@ -89,10 +89,13 @@ pub fn client(seconds: u64) -> Result<reqwest::Client, Error> {
         .build()
         .map_err(|_| Error::Unavailable)
 }
-pub async fn read(mut response: reqwest::Response) -> Result<Vec<u8>, Error> {
+pub async fn read(response: reqwest::Response) -> Result<Vec<u8>, Error> {
     if !response.status().is_success() {
         return Err(Error::Unavailable);
     }
+    read_bounded(response).await
+}
+pub(crate) async fn read_bounded(mut response: reqwest::Response) -> Result<Vec<u8>, Error> {
     let mut data = Vec::new();
     while let Some(chunk) = response.chunk().await.map_err(|_| Error::Unavailable)? {
         if data.len() + chunk.len() > 512 * 1024 {

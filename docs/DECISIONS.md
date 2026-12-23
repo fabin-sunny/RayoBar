@@ -96,3 +96,5 @@
 - Scope summary credentials by both purpose and endpoint. Keep generic environment credentials out of this mode.
 - Keep search and inference separate. Search providers only receive their own credentials. The model receives the question and numbered titles and snippets. The UI keeps the search provider's original URLs.
 - Ask OpenRouter to match the response schema and exclude providers that collect data. Keep the source list when no compatible free endpoint is available.
+- Keep the web approval preview readable by decoding the immutable request, with a separate full request view. Dropping its approval channel skips inference and retains the retrieved sources.
+- Restrict OpenRouter fallbacks to free models. Every route carries the same structured-output and privacy requirements. Only a new reviewed request retries a failed network call.

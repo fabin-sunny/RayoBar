@@ -13,8 +13,16 @@ pub enum Error {
     Schema,
     #[error("Check the API key in Preferences")]
     ApiKey,
+    #[error("Free models are busy. Try again in a few minutes.")]
+    Busy,
     #[error("Provider rate limit reached. Try again later")]
     RateLimit,
+    #[error("No compatible model available under the current privacy settings")]
+    NoRoute,
+    #[error("The provider rejected the request (HTTP {0})")]
+    Http(u16),
+    #[error("The model took too long to respond")]
+    Timeout,
     #[error("Provider unavailable or request failed")]
     Unavailable,
     #[error("Provider refused by privacy settings")]

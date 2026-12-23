@@ -15,10 +15,27 @@ pub struct Source {
 }
 #[derive(Clone, Debug)]
 pub struct Page {
-    pub answer: String,
-    pub has_overview: bool,
+    pub overview: Overview,
     pub sources: Vec<Source>,
 }
+#[derive(Clone, Debug)]
+pub enum Overview {
+    Off,
+    Answer(String),
+    Unavailable(String),
+}
+impl Source {
+    pub fn domain(&self) -> String {
+        url::Url::parse(&self.url)
+            .ok()
+            .and_then(|u| {
+                u.host_str()
+                    .map(|h| h.strip_prefix("www.").unwrap_or(h).to_owned())
+            })
+            .unwrap_or_default()
+    }
+}
+
 #[derive(schemars::JsonSchema, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Answer {
@@ -71,8 +88,11 @@ impl Cache {
         if net.offline {
             return Err("Offline mode is on".into());
         }
-        if c.providers.is_empty() || net.privacy == Privacy::LocalOnly {
-            return Err("Enable web providers and cloud access in settings".into());
+        if net.privacy == Privacy::LocalOnly {
+            return Err("Local only is on. Choose Ask each time in Web & privacy.".into());
+        }
+        if c.providers.is_empty() {
+            return Err("Select a search provider in Web & privacy.".into());
         }
         let http = provider::Http {
             config: c,
@@ -81,7 +101,7 @@ impl Cache {
         };
         let query = net.redact(q);
         let sources = self.lookup(c, &http, &query).await?;
-        let (answer, has_overview) = if let Some((provider, name)) = model {
+        let overview = if let Some((provider, name)) = model {
             // Source destinations stay in the local results view. Only numbered
             // evidence and the submitted question are input to the model.
             let evidence: Vec<_> = sources
@@ -99,17 +119,14 @@ impl Cache {
             })
             .await
             {
-                Ok(a) => (a.answer, true),
-                Err(e) => (format!("{e}. Showing sources only."), false),
+                Ok(a) => Overview::Answer(a.answer),
+                Err(rayobar_ai::Error::Privacy) => Overview::Off,
+                Err(e) => Overview::Unavailable(e.to_string()),
             }
         } else {
-            ("Search results".into(), false)
+            Overview::Off
         };
-        Ok(Page {
-            answer,
-            has_overview,
-            sources,
-        })
+        Ok(Page { overview, sources })
     }
 }
 #[cfg(test)]
@@ -205,8 +222,11 @@ mod synthesis {
                 )
                 .await
                 .unwrap();
-            assert_eq!(page.has_overview, accepted);
-            assert_eq!(page.answer == "Sample [1]", accepted);
+            assert_eq!(
+                matches!(&page.overview,Overview::Answer(a) if a=="Sample [1]"),
+                accepted
+            );
+            assert_eq!(matches!(page.overview, Overview::Unavailable(_)), !accepted);
             assert_eq!(page.sources.len(), 1);
         }
     }
@@ -238,7 +258,7 @@ mod synthesis {
             .await
             .unwrap();
         assert_eq!(page.sources.len(), 1);
-        assert!(page.answer.contains("sources only"));
+        assert!(matches!(page.overview, Overview::Unavailable(_)));
         net.offline = true;
         assert!(
             cache
@@ -300,7 +320,7 @@ mod restricted {
             )
             .await
             .unwrap();
-        assert!(!page.has_overview);
+        assert!(matches!(page.overview, Overview::Off));
         assert_eq!(page.sources.len(), 1);
         let preview = rx.try_recv().unwrap();
         for forbidden in [
@@ -319,6 +339,13 @@ mod restricted {
             json!({"require_parameters":true,"data_collection":"deny"})
         );
         assert!(body.get("tools").is_none());
+        let routes = body["models"].as_array().unwrap();
+        assert!((1..=3).contains(&routes.len()));
+        assert!(routes.iter().all(|m| {
+            m.as_str()
+                .is_some_and(|id| id == "openrouter/free" || id.ends_with(":free"))
+        }));
+        assert!(body.get("model").is_none());
         assert_eq!(body["messages"].as_array().unwrap().len(), 2);
         let fields: Value =
             serde_json::from_str(body["messages"][1]["content"].as_str().unwrap()).unwrap();

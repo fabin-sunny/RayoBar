@@ -14,3 +14,4 @@
 - Center a compact glass search field on shortcut launch. Keep setup in Settings and preserve warning colors in command review.
 - Refresh the dark theme with Horizon colors and make it the default.
 - Add OpenRouter Free and web-only AI summaries with separate keyring entries, reviewed requests and numbered sources.
+- Split settings into General, AI provider and Web & privacy. Add compact source previews, a sources-only option and free model fallbacks.

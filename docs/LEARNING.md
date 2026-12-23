@@ -121,3 +121,11 @@
 3. The worker checks the request mode before reading credentials or consulting a local tool.
 4. The web crate builds a short list of numbered titles and snippets. Source URLs stay in the results view.
 5. A test drops the approval sender after inspecting the outbound JSON. This exercises the request boundary without a network connection.
+
+## Web result states
+
+1. An enum separates a validated AI answer, a failed request and a deliberate choice to view sources only.
+2. A pending consent channel belongs to one preview. Dropping the last sender lets the waiting worker return without sending anything.
+3. An indexed button opens a search result. Model text has no action handler.
+4. Tabs share one draft, so moving between sections keeps edits and saving applies the whole form.
+5. The UI displays a shorter summary of each result. The original titles, URLs and snippets remain available under Full details.

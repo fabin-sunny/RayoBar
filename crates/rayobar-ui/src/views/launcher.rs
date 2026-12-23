@@ -59,8 +59,13 @@ pub fn view(bar: &Bar) -> Element<'_, Message> {
     let line = row![canvas(SearchIcon).width(21).height(21), field]
         .spacing(13)
         .align_y(iced::Center);
-    let mut content = column![container(line).center_y(INPUT_HEIGHT).padding([0, 18])];
-    if let Some(d) = bar.settings.as_ref().filter(|_| bar.query == "/settings") {
+    let settings = bar.settings.as_ref().filter(|_| bar.query == "/settings");
+    let header: Element<'_, Message> = match settings {
+        Some(d) => crate::settings::header(d),
+        None => line.into(),
+    };
+    let mut content = column![container(header).center_y(INPUT_HEIGHT).padding([0, 18])];
+    if let Some(d) = settings {
         content = content.push(container(crate::settings::view(d)).padding([8, 16]));
     } else if bar.flow.active() {
         content = content.push(container(crate::review::view(&bar.flow)).padding([8, 16]));

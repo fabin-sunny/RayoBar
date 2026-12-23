@@ -1,15 +1,18 @@
 //! UI revisions invalidate late responses and clicks. Only this view can turn a Run
 //! button event into a single-use capability. Dropping a job cancels the worker.
-use crate::{Action, Effect, Message};
+use crate::{Action, Effect, Message, glass};
 use iced::{
     Element, Font,
-    widget::{button, column, row, scrollable, text, text_input},
+    widget::{column, row, scrollable, text, text_input},
 };
 use rayobar_core::events::Mode;
 use rayobar_exec::{approval::Approval, plan::Review, risk::Risk};
 use rayobar_search::{Hit, Kind};
 use std::sync::Arc;
 use tokio::sync::{mpsc, oneshot};
+
+#[path = "web_answer.rs"]
+mod web;
 
 pub enum Work {
     Inspect(String),
@@ -32,6 +35,9 @@ pub enum Event {
     Explanation(String, Option<Arc<Review>>),
     Page(Arc<rayobar_web::Page>),
     Link(usize),
+    Details,
+    SourcesOnly(mpsc::Sender<()>),
+    RetryWeb,
     Payload(String, mpsc::Sender<()>),
     Send(mpsc::Sender<()>),
     Planned(Arc<Review>),
@@ -51,6 +57,8 @@ pub enum Event {
 pub struct Flow {
     extension: Option<Arc<rayobar_mcp::Request>>,
     explanation: Option<String>,
+    web_prompt: Option<String>,
+    detailed: bool,
     page: Option<Arc<rayobar_web::Page>>,
     payload: Option<(String, mpsc::Sender<()>)>,
     pub id: u64,
@@ -79,6 +87,22 @@ impl Flow {
             Effect::Quit
         }
     }
+    pub fn web_height(&self) -> Option<f32> {
+        self.web_prompt.as_ref()?;
+        Some(
+            if self.page.is_some()
+                || self.detailed
+                || self
+                    .payload
+                    .as_ref()
+                    .is_some_and(|(s, _)| web::is_overview(s))
+            {
+                342.
+            } else {
+                154.
+            },
+        )
+    }
     pub fn active(&self) -> bool {
         self.extension.is_some()
             || self.explanation.is_some()
@@ -91,6 +115,9 @@ impl Flow {
             return;
         }
         self.reset();
+        if mode == Mode::Web {
+            self.web_prompt = Some(prompt.into());
+        }
         if prompt.is_empty() {
             self.status = "Enter a request".into();
             return;
@@ -145,8 +172,35 @@ impl Flow {
                 self.review = r
             }
             Event::Page(p) if self.cancel.is_some() => {
+                let prompt = self.web_prompt.take();
                 self.reset();
-                self.page = Some(p)
+                self.web_prompt = prompt;
+                self.page = Some(p);
+                return Effect::Focus;
+            }
+            Event::Details if self.payload.is_some() || self.page.is_some() => {
+                self.detailed = !self.detailed;
+                return Effect::Focus;
+            }
+            Event::RetryWeb
+                if self.page.as_ref().is_some_and(|p| {
+                    matches!(p.overview, rayobar_web::Overview::Unavailable(_))
+                }) =>
+            {
+                if let Some(prompt) = self.web_prompt.take() {
+                    self.reset();
+                    self.submit(Mode::Web, &prompt);
+                }
+            }
+            Event::SourcesOnly(tx)
+                if self.web_prompt.is_some()
+                    && self
+                        .payload
+                        .as_ref()
+                        .is_some_and(|(_, expected)| expected.same_channel(&tx)) =>
+            {
+                self.payload = None;
+                self.status = "Loading sources…".into();
             }
             Event::Link(i) => {
                 if let Some(source) = self.page.as_ref().and_then(|p| p.sources.get(i)) {
@@ -154,6 +208,7 @@ impl Flow {
                 }
             }
             Event::Payload(s, tx) if self.cancel.is_some() => {
+                self.detailed = false;
                 self.payload = Some((s, tx));
                 self.status = "Credentials are excluded from this preview.".into()
             }
@@ -184,7 +239,10 @@ impl Flow {
                 self.status = s;
                 self.success = ok
             }
-            Event::Cancel => self.reset(),
+            Event::Cancel => {
+                self.reset();
+                return Effect::Focus;
+            }
             _ if self.cancel.is_some() => (),
             e => {
                 let Some(r) = self.review.clone() else {
@@ -254,12 +312,15 @@ impl Flow {
 }
 
 pub fn view(f: &Flow) -> Element<'_, Message> {
+    if f.web_prompt.is_some() {
+        return web::view(f);
+    }
     let msg = move |e| Message::Review(f.id, e);
     let mut body = column![].spacing(9);
     let mut actions = row![
-        button("Cancel")
+        glass::action("Cancel")
             .on_press(msg(Event::Cancel))
-            .style(button::secondary)
+            .style(glass::quiet)
     ]
     .spacing(8);
     if let Some(request) = &f.extension {
@@ -272,13 +333,13 @@ pub fn view(f: &Flow) -> Element<'_, Message> {
             Stage::Tool => "Allow tool",
             Stage::Invoke => "Invoke once",
         };
-        actions = actions.push(button(label).on_press(msg(Event::ExtensionClick)));
+        actions = actions.push(glass::action(label).on_press(msg(Event::ExtensionClick)));
     }
     if let Some((s, tx)) = &f.payload {
         body = body
             .push(text("What will be sent").size(20))
             .push(text(s).font(Font::MONOSPACE).size(13));
-        actions = actions.push(button("Send once").on_press(msg(Event::Send(tx.clone()))));
+        actions = actions.push(glass::action("Send once").on_press(msg(Event::Send(tx.clone()))));
     }
     if let Some(text_body) = &f.explanation {
         body = body
@@ -286,26 +347,6 @@ pub fn view(f: &Flow) -> Element<'_, Message> {
             .push(text(text_body));
         if f.review.is_some() {
             body = body.push(text("Proposed change · check before running").size(14));
-        }
-    }
-    if let Some(p) = &f.page {
-        if p.has_overview {
-            body = body
-                .push(text("AI overview").size(19))
-                .push(text(&p.answer).size(16))
-                .push(text("Sources").size(14).style(crate::glass::secondary));
-        } else {
-            body = body.push(text(&p.answer).size(17));
-        }
-        for (i, s) in p.sources.iter().enumerate() {
-            body = body
-                .push(
-                    button(text(format!("[{}]  {}", i + 1, s.title)))
-                        .on_press(msg(Event::Link(i)))
-                        .style(button::text),
-                )
-                .push(text(&s.url).size(13))
-                .push(text(&s.snippet).size(14));
         }
     }
     if let Some(r) = &f.review {
@@ -351,27 +392,28 @@ pub fn view(f: &Flow) -> Element<'_, Message> {
             if f.cancel.is_none() {
                 if r.preview || s.dry_run_command.is_some() {
                     actions = actions.push(
-                        button(if r.preview {
+                        glass::action(if r.preview {
                             "Back to command"
                         } else {
                             "Dry run"
                         })
                         .on_press(msg(Event::Preview))
-                        .style(button::secondary),
+                        .style(glass::quiet),
                     )
                 } else {
                     body = body.push(text("Dry run unavailable").size(14))
                 }
                 if risk >= Risk::Destructive && f.confirmation.is_none() {
                     actions = actions.push(
-                        button("Confirm…")
+                        glass::action("Confirm…")
                             .on_press(msg(Event::Arm))
-                            .style(button::danger),
+                            .style(glass::danger),
                     )
                 } else {
                     if let Some(value) = &f.confirmation {
                         body = body.push(
                             text_input("Type RUN to confirm", value)
+                                .style(glass::field)
                                 .on_input(move |s| msg(Event::Confirm(s)))
                                 .padding(8),
                         );
@@ -382,22 +424,22 @@ pub fn view(f: &Flow) -> Element<'_, Message> {
                         body=body.push(text("Requires administrator access. RayoBar can open an empty terminal only."));
                         actions = actions
                             .push(
-                                button("Copy command")
+                                glass::action("Copy command")
                                     .on_press_maybe(allowed.then(|| msg(Event::Copy))),
                             )
                             .push(
-                                button("Open terminal")
+                                glass::action("Open terminal")
                                     .on_press_maybe(allowed.then(|| msg(Event::Terminal))),
                             );
                     } else {
                         actions = actions.push(
-                            button(if r.preview { "Run preview" } else { "Run" })
+                            glass::action(if r.preview { "Run preview" } else { "Run" })
                                 .on_press_maybe(allowed.then(|| msg(Event::Run))),
                         )
                     }
                 }
                 if f.success && !r.preview && r.index + 1 < r.plan.steps.len() {
-                    actions = actions.push(button("Next step").on_press(msg(Event::Next)))
+                    actions = actions.push(glass::action("Next step").on_press(msg(Event::Next)))
                 }
             }
         }
@@ -418,6 +460,40 @@ pub fn view(f: &Flow) -> Element<'_, Message> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn sources_only_drops_consent_and_keeps_links_bound_to_results() {
+        let mut flow = Flow::default();
+        let (jobs, mut rx) = mpsc::unbounded_channel();
+        flow.jobs = Some(jobs);
+        flow.submit(Mode::Web, "test");
+        let _job = rx.try_recv().unwrap();
+        let (permit, mut grants) = mpsc::channel(1);
+        flow.update(Event::Payload(
+            "POST https://example.org/chat/completions".into(),
+            permit.clone(),
+        ));
+        flow.update(Event::SourcesOnly(permit));
+        assert_eq!(
+            grants.try_recv(),
+            Err(mpsc::error::TryRecvError::Disconnected)
+        );
+        let source = rayobar_web::Source {
+            title: "Source".into(),
+            snippet: "Snippet".into(),
+            url: "https://example.org/page".into(),
+        };
+        flow.update(Event::Page(Arc::new(rayobar_web::Page {
+            overview: rayobar_web::Overview::Off,
+            sources: vec![source],
+        })));
+        assert_eq!(flow.update(Event::Link(1)), Effect::None);
+        assert_eq!(
+            flow.update(Event::Link(0)),
+            Effect::Link("https://example.org/page".into())
+        );
+        flow.update(Event::RetryWeb);
+        assert!(rx.try_recv().is_err());
+    }
     #[test]
     fn stale_clicks_and_enter_cannot_authorize() {
         let mut bar = crate::Bar::new(&rayobar_core::config::Config::parse("").unwrap().general);

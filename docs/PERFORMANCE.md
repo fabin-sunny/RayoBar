@@ -167,3 +167,12 @@ warm median and 30 ms warm p95 over 25 shortcut cycles. Hidden RSS was
 22,700 KiB and CPU use averaged 0.20% of one core over five seconds.
 Reopening after both panels restored the centered 500 × 56 field.
 The desktop shortcut grant is separate from these private Xwayland checks.
+
+## Compact web results
+
+The Fedora 44 x86-64 binary measures 19,114,952 bytes. A private Xwayland
+run immediately after packaging recorded a 669 ms cold map and 26 ms warm
+median, with 28 ms p95 over 25 cycles. Hidden RSS measured 22,988 KiB and
+CPU use averaged 0.20% of one core over five seconds. Settings and metrics
+both returned to the focused 500 × 56 field. Search approval measured
+584 × 226 and the web results panel measured 584 × 414.

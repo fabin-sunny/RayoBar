@@ -84,6 +84,11 @@ impl Bar {
     /// A hidden resident can receive watcher notices and late replies. Neither
     /// should change the geometry of the next empty bar.
     pub fn size(&self) -> iced::Size {
+        if self.visible
+            && let Some(height) = self.flow.web_height()
+        {
+            return iced::Size::new(584., INPUT_HEIGHT + height + 16.);
+        }
         if self.visible && (self.query == "/settings" || self.metrics() || self.flow.active()) {
             return iced::Size::new(680., INPUT_HEIGHT + 420. + 16.);
         }

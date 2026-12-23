@@ -62,9 +62,9 @@ fn processes(bar: &Bar, s: &Snapshot, compact: bool) -> Element<'static, Message
             continue;
         }
         let style = if sort == i {
-            button::primary
+            crate::glass::tab
         } else {
-            button::text
+            crate::glass::flat
         };
         header = header.push(
             button(text(key).size(12))
@@ -109,7 +109,7 @@ fn processes(bar: &Bar, s: &Snapshot, compact: bool) -> Element<'static, Message
             entry = entry.push(
                 button(text("End…").size(12))
                     .width(66)
-                    .style(button::secondary)
+                    .style(crate::glass::quiet)
                     .on_press_maybe(
                         (p.pid > 1 && p.pid != std::process::id())
                             .then_some(Message::Terminate(p.pid)),
@@ -260,9 +260,9 @@ pub fn view(bar: &Bar) -> Element<'_, Message> {
                 .padding([6, 10])
                 .on_press(Message::Panel(panel))
                 .style(if panel == bar.panel {
-                    crate::glass::selection
+                    crate::glass::tab
                 } else {
-                    button::text
+                    crate::glass::flat
                 }),
         );
     }

@@ -120,3 +120,27 @@ fn source(title: &str, link: &str, snippet: &str) -> Option<Source> {
         snippet: clean(snippet, 900),
     })
 }
+
+/// Extract only fields present in the immutable outgoing request for review.
+pub fn search_preview(request: &str) -> Option<(String, String)> {
+    if let Some(query) = request.strip_prefix("GET ") {
+        let mut url = Url::parse(query).ok()?;
+        let value = url
+            .query_pairs()
+            .find(|(key, _)| key == "q")?
+            .1
+            .into_owned();
+        url.set_query(None);
+        return Some((url.to_string(), value));
+    }
+    let (url, raw) = request.strip_prefix("POST ")?.split_once('\n')?;
+    let body: Value = serde_json::from_str(raw).ok()?;
+    Some((url.to_owned(), body["query"].as_str()?.to_owned()))
+}
+
+#[test]
+fn preview_uses_actual_encoded_query() {
+    let (_, q) = search_preview("GET https://example.com/?q=Rust+%26+C%2B%2B").unwrap();
+    assert_eq!(q, "Rust & C++");
+    assert!(search_preview("POST https://example.com/\n{}").is_none());
+}

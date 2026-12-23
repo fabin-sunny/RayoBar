@@ -32,22 +32,30 @@ invalid policy stops startup. Even allow entries require explicit approval.
 ## Web answers
 
 1. Create a dedicated [OpenRouter key](https://openrouter.ai/settings/keys).
-2. Press **Ctrl+,** and choose **OpenRouter Free**. Paste the key in the
-   masked field and click **Save preferences**. This picks DuckDuckGo when
+2. Press **Ctrl+,** and choose **AI provider → OpenRouter Free**. Paste the key in the
+   masked field and click **Save changes**. This picks DuckDuckGo when
    the search provider list is empty. It keeps any existing list and
-   respects Offline mode. Turn Offline off to make requests.
+   respects Offline mode. Under **Web & privacy**, turn Offline mode off,
+   select **Ask each time** and check the search provider order.
 3. Enter `? why do rainbows form` and press Enter. The first **Send once**
    authorizes a search unless results are cached. A second preview shows
    the model request. Review the question, titles and snippets before sending.
+   **Full request** displays the exact destination and request body.
    The key is used for authentication and stays out of the preview.
+   **Sources only** discards the pending AI request.
 4. Check the numbered sources under the overview. If synthesis fails,
    the retrieved links remain available. An invalid response may trigger
-   one more preview for a retry. Press Escape to cancel.
+   one more preview for a retry. Press Escape to cancel. **Full details**
+   expands the snippets and URLs. If the free provider is busy, wait a few
+   minutes before choosing **Retry**. A cached search can reuse the results
+   while asking again before sending the model request.
 
 ![OpenRouter Free selected in RayoBar Preferences](screenshots/openrouter.png)
 
-The preset uses [OpenRouter's free router](https://openrouter.ai/docs/guides/routing/routers/free-router)
-at `https://openrouter.ai/api/v1` with model `openrouter/free`. It requests
+The preset uses [free model fallbacks](https://openrouter.ai/docs/guides/routing/model-fallbacks)
+at `https://openrouter.ai/api/v1`. A single approved request can be routed to
+`liquid/lfm-3-1.7b:free`, `particle-ai/particle-1:free` or `openrouter/free`.
+All routes use the same privacy rules. The preset requests
 structured output and [provider filtering](https://openrouter.ai/docs/guides/routing/provider-selection)
 with `require_parameters = true` and `data_collection = "deny"`. Availability
 varies. Review [OpenRouter's privacy terms](https://openrouter.ai/docs/guides/privacy/data-collection)

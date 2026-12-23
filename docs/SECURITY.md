@@ -43,6 +43,11 @@ and numbered search titles and snippets. The response schema accepts a
 single answer string. The UI renders plain text and uses links from the
 search provider. Citation checks verify numbering. Check the facts against the sources.
 
+The OpenRouter request lists free models only. OpenRouter may try multiple
+model providers within a single approved request. RayoBar never switches to
+a paid model or relaxes the data collection filter on a retry. The app shows
+provider errors using fixed messages so raw server diagnostics stay private.
+
 This restriction applies to AI requests. Local search and metrics still
 run locally. Manually launched applications and extensions retain their
 own permissions. A search service sees the query, and a remote model
