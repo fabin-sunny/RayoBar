@@ -6,7 +6,7 @@ RayoBar is a keyboard launcher for Windows 10/11 and Linux. Search files and
 applications, see system activity or review a proposed command without leaving
 your current desktop. Local search and metrics work without a model or API key.
 
-![A compact monochrome search field centered over the desktop](docs/screenshots/compact.png)
+![A compact Horizon glass search field centered over the desktop](docs/screenshots/compact.png)
 
 ## Get started
 
@@ -16,9 +16,10 @@ binary under `RayoBar/usr/bin`. Press **Ctrl+Space** on Linux or **Alt+Space**
 on Windows. Each shortcut press that opens RayoBar starts a fresh search.
 On Wayland you can bind `rayobar toggle` in your compositor.
 
-Press **Ctrl+,** to choose your shortcut, folders and appearance. The bar
-follows the system theme by default. [Light glass](docs/screenshots/light.png)
-and [dark glass](docs/screenshots/compact.png) are also available separately.
+Press **Ctrl+,** to choose your shortcut, folders and appearance. The default
+**Horizon** theme uses a translucent charcoal surface and a thin teal edge.
+Choose **System** to follow your desktop or [Light](docs/screenshots/light.png)
+for a pale surface.
 
 ![Local matches expand below the search field](docs/screenshots/launcher.png)
 
@@ -37,6 +38,20 @@ and [dark glass](docs/screenshots/compact.png) are also available separately.
 | Esc | Dismiss and cancel the active request |
 
 ![RayoBar system overview with live measurements](docs/screenshots/system.png)
+
+## Web overviews
+
+Press **Ctrl+,** and select **OpenRouter Free**. Paste a dedicated
+[OpenRouter API key](https://openrouter.ai/settings/keys) in the masked field
+and click **Save preferences**. Type `? why do rainbows form` and press Enter.
+Review the search request and then the separate summary request.
+Each **Send once** permits one request. Escape cancels.
+
+This preset can summarize web results only. It blocks AI system explanations
+and command planning. The search provider receives your query, and OpenRouter
+and a model provider receive the question and numbered result titles and
+snippets. Keep private information out of web queries.
+See [web setup and limits](docs/CONFIG.md#web-answers).
 
 ## Privacy and commands
 

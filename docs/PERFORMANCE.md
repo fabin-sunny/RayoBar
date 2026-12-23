@@ -157,3 +157,13 @@ After timing, the script checks geometry and focus following Metrics and
 Settings. Both runs reopened the 500 × 56 input at (330, 392) on the
 1160 × 840 display. These checks cover X11 placement and the CLI fallback.
 Native Windows behavior and the Wayland portal grant need desktop testing.
+
+## Horizon
+
+The Linux x86-64 build measures 19,037,896 bytes. The Windows x86-64
+executable measures 12,798,976 bytes. A run of `scripts/measure_x11.sh` on
+Fedora 44 immediately after packaging measured an 865 ms cold map, 27 ms
+warm median and 30 ms warm p95 over 25 shortcut cycles. Hidden RSS was
+22,700 KiB and CPU use averaged 0.20% of one core over five seconds.
+Reopening after both panels restored the centered 500 × 56 field.
+The desktop shortcut grant is separate from these private Xwayland checks.

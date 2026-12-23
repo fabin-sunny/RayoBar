@@ -16,6 +16,15 @@ pub fn validate(c: &Config) -> Result<(), String> {
     }
     Ok(())
 }
+// A key saved for summaries must never be picked up by the tool-enabled modes,
+// even if the user switches to a different model on the very same server.
+fn account(ai: &Ai) -> String {
+    if ai.web_only {
+        format!("web-only:{}", ai.base_url.trim_end_matches('/'))
+    } else {
+        ai.base_url.clone()
+    }
+}
 pub fn save(d: Draft, path: &Path, shortcut: &str, login: bool) -> Result<Config, String> {
     let c = d.config;
     let key = c.general.hotkey.parse().map_err(|_| "Invalid shortcut")?;
@@ -26,7 +35,11 @@ pub fn save(d: Draft, path: &Path, shortcut: &str, login: bool) -> Result<Config
     let c = Config::parse(&toml::to_string(&c).map_err(|_| "Cannot encode settings")?)
         .map_err(|e| e.to_string())?;
     if c.ai.provider == Provider::OpenaiCompatible && !d.key.0.is_empty() {
-        secrets::save(&c.ai.base_url, &d.key.0)?;
+        let secret = d.key.0.trim();
+        if secret.is_empty() || secret.contains(char::is_whitespace) {
+            return Err("Check the API key for spaces or line breaks".into());
+        }
+        secrets::save(&account(&c.ai), secret)?;
     }
     if login != c.general.start_on_login {
         autostart::configure(c.general.start_on_login).map_err(|_| "Cannot change login entry")?
@@ -46,7 +59,12 @@ pub fn keys(ai: Ai, providers: Vec<WebProvider>) -> Keys {
         return keys;
     }
     if ai.provider == Provider::OpenaiCompatible {
-        keys.ai = secrets::get(&ai.base_url, "RAYOBAR_API_KEY");
+        keys.ai = if ai.web_only {
+            // Never forward a generic environment key to a new summarizer.
+            secrets::stored(&account(&ai))
+        } else {
+            secrets::get(&account(&ai), "RAYOBAR_API_KEY")
+        };
     }
     if ai.privacy_mode != Privacy::LocalOnly {
         if providers.contains(&WebProvider::Brave) {
@@ -57,4 +75,15 @@ pub fn keys(ai: Ai, providers: Vec<WebProvider>) -> Keys {
         }
     }
     keys
+}
+
+#[test]
+fn web_key_is_separate_from_tools_on_same_endpoint() {
+    let mut ai = Config::parse("").unwrap().ai;
+    let regular = account(&ai);
+    ai.web_only = true;
+    assert_ne!(regular, account(&ai));
+    let restricted = account(&ai);
+    ai.base_url = "https://example.org".into();
+    assert_ne!(restricted, account(&ai));
 }

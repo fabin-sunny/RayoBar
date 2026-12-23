@@ -11,6 +11,10 @@ use std::path::Path;
 pub enum Error {
     #[error("Invalid model response after two attempts")]
     Schema,
+    #[error("Check the API key in Preferences")]
+    ApiKey,
+    #[error("Provider rate limit reached. Try again later")]
+    RateLimit,
     #[error("Provider unavailable or request failed")]
     Unavailable,
     #[error("Provider refused by privacy settings")]

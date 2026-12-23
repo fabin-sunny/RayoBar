@@ -33,6 +33,22 @@ HTTP uses explicit endpoints. Local mode accepts only loopback addresses and
 literal localhost. A local server can itself forward requests, so use a trusted
 one. Cloud requests require HTTPS and a preview. Cancel to discard a request.
 
+## Web-only AI
+
+The OpenRouter Free preset enforces `ai.web_only`. Only an explicit web
+submission can reach that model. The worker checks the mode before key
+lookup, tool access or command planning. The summary request contains a
+fixed prompt, schema, routing and model parameters, the submitted question
+and numbered search titles and snippets. The response schema accepts a
+single answer string. The UI renders plain text and uses links from the
+search provider. Citation checks verify numbering. Check the facts against the sources.
+
+This restriction applies to AI requests. Local search and metrics still
+run locally. Manually launched applications and extensions retain their
+own permissions. A search service sees the query, and a remote model
+provider sees the approved summary payload. Never enter secrets as search
+terms. Redaction is best effort. Provider retention policies vary.
+
 ## System explanations
 
 The tool vocabulary is closed. The agent may call six read-only tools per

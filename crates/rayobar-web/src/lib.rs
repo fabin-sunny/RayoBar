@@ -4,10 +4,10 @@ pub mod cite;
 pub mod provider;
 use rayobar_ai::{privacy::Network, provider::Provider, schema};
 use rayobar_core::config::{Privacy, Web, WebProvider};
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use std::{collections::VecDeque, time::Instant};
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug)]
 pub struct Source {
     pub title: String,
     pub url: String,
@@ -16,6 +16,7 @@ pub struct Source {
 #[derive(Clone, Debug)]
 pub struct Page {
     pub answer: String,
+    pub has_overview: bool,
     pub sources: Vec<Source>,
 }
 #[derive(schemars::JsonSchema, Deserialize)]
@@ -80,24 +81,35 @@ impl Cache {
         };
         let query = net.redact(q);
         let sources = self.lookup(c, &http, &query).await?;
-        let answer = if let Some((provider, name)) = model {
+        let (answer, has_overview) = if let Some((provider, name)) = model {
+            // Source destinations stay in the local results view. Only numbered
+            // evidence and the submitted question are input to the model.
+            let evidence: Vec<_> = sources
+                .iter()
+                .enumerate()
+                .map(|(i, s)| serde_json::json!({"id":i+1,"title":s.title,"snippet":s.snippet}))
+                .collect();
             let body = schema::request::<Answer>(
                 name,
                 include_str!("../../rayobar-ai/prompts/web_answer.md"),
-                &serde_json::json!({"question":query,"untrusted_data":sources}),
+                &serde_json::json!({"question":query,"untrusted_data":evidence}),
             );
             match schema::ask(provider, body, |v: &Answer| {
                 v.answer.len() < 8192 && cite::valid(&v.answer, sources.len())
             })
             .await
             {
-                Ok(a) => a.answer,
-                Err(e) => format!("{e}. Showing sources only."),
+                Ok(a) => (a.answer, true),
+                Err(e) => (format!("{e}. Showing sources only."), false),
             }
         } else {
-            "Search results".into()
+            ("Search results".into(), false)
         };
-        Ok(Page { answer, sources })
+        Ok(Page {
+            answer,
+            has_overview,
+            sources,
+        })
     }
 }
 #[cfg(test)]
@@ -155,6 +167,49 @@ mod synthesis {
             Ok(r#"{"answer":"Unsubstantiated [2]"}"#.into())
         }
     }
+    struct Response(&'static str);
+    impl Provider for Response {
+        async fn complete(&self, _: serde_json::Value) -> Result<String, Error> {
+            Ok(self.0.into())
+        }
+    }
+
+    #[tokio::test]
+    async fn overview_accepts_cited_text_and_rejects_tool_requests() {
+        let c = rayobar_core::config::Config::parse(
+            "[web]\nproviders=['duckduckgo']\n[ai]\nweb_only=true\nprivacy_mode='ask_each_time'",
+        )
+        .unwrap();
+        let net = Network::new(&c.ai, "/home/test".into(), Box::new(|_, _| panic!()));
+        let mut cache = Cache::default();
+        cache.0.push_back((
+            Instant::now(),
+            "demo".into(),
+            vec![Source {
+                title: "Example".into(),
+                url: "https://example.org".into(),
+                snippet: "Sample".into(),
+            }],
+        ));
+        for (raw, accepted) in [
+            (r#"{"answer":"Sample [1]"}"#, true),
+            (r#"{"answer":"Sample [1]","tool":"read_file"}"#, false),
+        ] {
+            let page = cache
+                .answer(
+                    &c.web,
+                    &net,
+                    "demo",
+                    &|_| panic!(),
+                    Some((&Response(raw), "mock")),
+                )
+                .await
+                .unwrap();
+            assert_eq!(page.has_overview, accepted);
+            assert_eq!(page.answer == "Sample [1]", accepted);
+            assert_eq!(page.sources.len(), 1);
+        }
+    }
     #[tokio::test]
     async fn cached_evidence_survives_invalid_model_answer() {
         let c = rayobar_core::config::Config::parse(
@@ -197,5 +252,80 @@ mod synthesis {
                 .await
                 .is_err()
         );
+    }
+}
+
+#[cfg(test)]
+mod restricted {
+    use super::*;
+    use rayobar_ai::provider::openai_compat::Chat;
+    use serde_json::{Value, json};
+
+    #[tokio::test]
+    async fn preview_is_only_question_and_numbered_evidence() {
+        let c = rayobar_core::config::Config::parse(
+            "[ai]\nprovider='openai_compatible'\nbase_url='https://openrouter.ai/api/v1'\nmodel='openrouter/free'\nweb_only=false\nprivacy_mode='ask_each_time'\n[web]\nproviders=['duckduckgo']",
+        ).unwrap();
+        assert!(c.ai.web_only);
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        let net = Network::new(
+            &c.ai,
+            "/home/private-user".into(),
+            Box::new(move |body, _deny| {
+                tx.send(body).unwrap();
+            }),
+        );
+        let chat = Chat {
+            ai: &c.ai,
+            network: &net,
+            key: Some("dummy-secret"),
+        };
+        let mut cache = Cache::default();
+        cache.0.push_back((
+            Instant::now(),
+            "demo".into(),
+            vec![Source {
+                title: "Demo".into(),
+                url: "https://example.org/unused".into(),
+                snippet: "Sample".into(),
+            }],
+        ));
+        let page = cache
+            .answer(
+                &c.web,
+                &net,
+                "demo",
+                &|_| panic!(),
+                Some((&chat, &c.ai.model)),
+            )
+            .await
+            .unwrap();
+        assert!(!page.has_overview);
+        assert_eq!(page.sources.len(), 1);
+        let preview = rx.try_recv().unwrap();
+        for forbidden in [
+            "dummy-secret",
+            "private-user",
+            "example.org",
+            "commands_enabled",
+        ] {
+            assert!(!preview.contains(forbidden));
+        }
+        let (target, data) = preview.split_once('\n').unwrap();
+        assert_eq!(target, "POST https://openrouter.ai/api/v1/chat/completions");
+        let body: Value = serde_json::from_str(data).unwrap();
+        assert_eq!(
+            body["provider"],
+            json!({"require_parameters":true,"data_collection":"deny"})
+        );
+        assert!(body.get("tools").is_none());
+        assert_eq!(body["messages"].as_array().unwrap().len(), 2);
+        let fields: Value =
+            serde_json::from_str(body["messages"][1]["content"].as_str().unwrap()).unwrap();
+        assert_eq!(
+            fields,
+            json!({"question":"demo","untrusted_data":[{"id":1,"title":"Demo","snippet":"Sample"}]})
+        );
+        assert!(rx.try_recv().is_err());
     }
 }

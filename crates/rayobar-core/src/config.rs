@@ -67,6 +67,7 @@ pub struct Ai {
     pub privacy_mode: Privacy,
     pub max_proposals_per_minute: u8,
     pub commands_enabled: bool,
+    pub web_only: bool,
     pub offline: bool,
 }
 
@@ -133,6 +134,17 @@ fn merge(base: &mut toml::Table, user: toml::Table) {
     }
 }
 
+impl Ai {
+    pub const OPENROUTER_URL: &str = "https://openrouter.ai/api/v1";
+    pub const FREE_MODEL: &str = "openrouter/free";
+
+    pub fn openrouter_free(&self) -> bool {
+        self.provider == Provider::OpenaiCompatible
+            && self.base_url.trim_end_matches('/') == Self::OPENROUTER_URL
+            && self.model == Self::FREE_MODEL
+    }
+}
+
 impl Config {
     pub fn load(path: &Path) -> Result<Self, Error> {
         match fs::read_to_string(path) {
@@ -161,7 +173,10 @@ impl Config {
             }
             .into();
         }
-        let ai = &config.ai;
+        let ai = &mut config.ai;
+        if ai.openrouter_free() {
+            ai.web_only = true;
+        }
         let t = &config.metrics.thresholds;
         let invalid = |message: &str| Err(Error::Invalid(message.into()));
         if g.hotkey.trim().is_empty() {
@@ -172,6 +187,9 @@ impl Config {
         }
         if !(1..=5).contains(&ai.max_proposals_per_minute) {
             return invalid("ai.max_proposals_per_minute must be 1 to 5");
+        }
+        if ai.web_only && ai.commands_enabled {
+            return invalid("Web overviews only requires AI commands to be disabled");
         }
         if ai.provider != Provider::None && ai.model.trim().is_empty() {
             return invalid("ai.model is required for this provider");
@@ -260,6 +278,7 @@ mod tests {
         for input in [
             "[ai",
             "[ai]\napi_key='secret'",
+            "[ai]\nweb_only=true\ncommands_enabled=true",
             "[ai]\nprivacy_mode='yes'",
             "[exec]\ntimeout_s=0",
             "[ai]\nmax_proposals_per_minute=6",

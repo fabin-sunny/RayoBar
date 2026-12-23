@@ -8,7 +8,7 @@ use iced::{
     Element, Fill,
     widget::{button, checkbox, column, row, scrollable, text, text_input},
 };
-use rayobar_core::config::{Config, Privacy, Provider, Theme, WebProvider};
+use rayobar_core::config::{Ai, Config, Privacy, Provider, Theme, WebProvider};
 use std::sync::Arc;
 #[derive(Clone, Default)]
 pub struct Secret(pub String);
@@ -55,6 +55,8 @@ pub enum Edit {
     Saved(Result<Arc<Config>, String>),
     Found,
     Provider(Provider),
+    OpenRouter,
+    WebOnly(bool),
     Model(String),
     Url(String),
     Key(Secret),
@@ -86,6 +88,7 @@ pub fn update(bar: &mut Bar, event: Edit) -> Effect {
         return Effect::None;
     }
     let c = &mut d.config;
+    let previous_scope = c.ai.web_only;
     match event {
         Found => d.found = true,
         Save => {
@@ -121,20 +124,56 @@ pub fn update(bar: &mut Bar, event: Edit) -> Effect {
                     *d = Draft::new((*config).clone(), false);
                     d.status = "Saved. Restart for hotkey, folders and alerts.".into();
                     bar.apply_theme(config.general.theme);
+                    return Effect::None;
                 }
                 Err(e) => d.status = e,
             }
         }
-        Provider(v) => c.ai.provider = v,
+        OpenRouter if c.ai.openrouter_free() => (),
+        OpenRouter => {
+            d.key = Secret::default();
+            c.ai.provider = rayobar_core::config::Provider::OpenaiCompatible;
+            c.ai.base_url = Ai::OPENROUTER_URL.into();
+            c.ai.model = Ai::FREE_MODEL.into();
+            c.ai.web_only = true;
+            c.ai.commands_enabled = false;
+            c.ai.privacy_mode = rayobar_core::config::Privacy::AskEachTime;
+            if c.web.providers.is_empty() {
+                c.web.providers.push(WebProvider::Duckduckgo);
+            }
+            d.status = if c.ai.offline {
+                "Offline is on. Turn it off below to use web search."
+            } else {
+                "Enter your OpenRouter key, then save. Use ? to search."
+            }
+            .into();
+        }
+        Provider(v) => {
+            if c.ai.provider != v || c.ai.openrouter_free() {
+                d.key = Secret::default();
+                d.status.clear();
+                if c.ai.openrouter_free() {
+                    c.ai.base_url = "http://localhost:11434/v1".into();
+                    c.ai.model.clear();
+                }
+                if v == rayobar_core::config::Provider::LocalInproc
+                    || c.ai.provider == rayobar_core::config::Provider::LocalInproc
+                {
+                    c.ai.model.clear();
+                }
+                c.ai.provider = v;
+            }
+        }
+        WebOnly(v) => c.ai.web_only = v,
         Model(v) => c.ai.model = v,
         Url(v) => {
             c.ai.base_url = v;
-            d.key = Secret::default()
+            d.key = Secret::default();
         }
         Key(v) => d.key = v,
         Privacy(v) => c.ai.privacy_mode = v,
         Offline(v) => c.ai.offline = v,
-        Commands(v) => c.ai.commands_enabled = v,
+        Commands(v) => c.ai.commands_enabled = v && !c.ai.web_only,
         Hotkey(v) => c.general.hotkey = v,
         Folders(v) => d.folders = v,
         Theme(v) => c.general.theme = v,
@@ -147,6 +186,16 @@ pub fn update(bar: &mut Bar, event: Edit) -> Effect {
             }
         }
         Open | Close => (),
+    }
+    // A custom URL/model can also match the preset. Keep the visible controls
+    // in sync with the enforced scope even before Save.
+    let ai = &mut d.config.ai;
+    ai.web_only |= ai.openrouter_free();
+    if ai.web_only {
+        ai.commands_enabled = false;
+    }
+    if ai.web_only != previous_scope {
+        d.key = Secret::default();
     }
     Effect::None
 }
@@ -196,7 +245,7 @@ pub fn view(d: &Draft) -> Element<'_, Message> {
                 Edit::Theme(Theme::Light)
             ),
             pick(
-                "Dark",
+                "Horizon",
                 c.general.theme == Theme::Dark,
                 Edit::Theme(Theme::Dark)
             )
@@ -214,9 +263,10 @@ pub fn view(d: &Draft) -> Element<'_, Message> {
                 a.provider == Provider::None,
                 Edit::Provider(Provider::None)
             ),
+            pick("OpenRouter Free", a.openrouter_free(), Edit::OpenRouter),
             pick(
                 "OpenAI compatible / Ollama",
-                a.provider == Provider::OpenaiCompatible,
+                a.provider == Provider::OpenaiCompatible && !a.openrouter_free(),
                 Edit::Provider(Provider::OpenaiCompatible)
             ),
             pick(
@@ -227,27 +277,48 @@ pub fn view(d: &Draft) -> Element<'_, Message> {
         ]
         .spacing(6)
     ]
-    .spacing(10);
+    .spacing(8);
     if a.provider != Provider::None {
         if a.provider == Provider::OpenaiCompatible {
-            form = form
-                .push(
+            if !a.openrouter_free() {
+                form = form.push(
                     text_input("Server URL", &a.base_url)
                         .padding(8)
                         .on_input(|s| Message::Prefs(Edit::Url(s))),
+                );
+            }
+            form = form.push(
+                text_input("API key · leave blank to keep the saved key", &d.key.0)
+                    .secure(true)
+                    .padding(8)
+                    .on_input(|s| Message::Prefs(Edit::Key(Secret(s)))),
+            );
+        }
+        if a.openrouter_free() {
+            form = form
+                .push(
+                    text("Web overviews only   ·   No files, system readings or commands").size(14),
                 )
                 .push(
-                    text_input("New API key · leave empty to keep stored key", &d.key.0)
-                        .secure(true)
+                    text(
+                        "openrouter.ai  /  openrouter/free   ·   Saved keys stay in the OS keyring",
+                    )
+                    .size(13)
+                    .style(crate::glass::secondary),
+                );
+        } else {
+            form = form
+                .push(
+                    text_input("Model name or absolute GGUF path", &a.model)
                         .padding(8)
-                        .on_input(|s| Message::Prefs(Edit::Key(Secret(s)))),
+                        .on_input(|s| Message::Prefs(Edit::Model(s))),
+                )
+                .push(
+                    checkbox(a.web_only)
+                        .label("Web overviews only · disable system explanations and commands")
+                        .on_toggle(|v| Message::Prefs(Edit::WebOnly(v))),
                 );
         }
-        form = form.push(
-            text_input("Installed model name or absolute GGUF path", &a.model)
-                .padding(8)
-                .on_input(|s| Message::Prefs(Edit::Model(s))),
-        );
     }
     let mut providers = row![].spacing(12);
     for (k, name) in [
@@ -289,12 +360,15 @@ pub fn view(d: &Draft) -> Element<'_, Message> {
             checkbox(a.offline)
                 .label("Offline · block all provider requests")
                 .on_toggle(|b| Message::Prefs(Edit::Offline(b))),
-        )
-        .push(
+        );
+    if !a.web_only && !a.openrouter_free() {
+        form = form.push(
             checkbox(a.commands_enabled)
                 .label("AI commands · require approval for every step")
                 .on_toggle(|b| Message::Prefs(Edit::Commands(b))),
-        )
+        );
+    }
+    form = form
         .push(text("Web search   ·   Enable in order of preference").size(15))
         .push(providers)
         .push(
@@ -308,7 +382,7 @@ pub fn view(d: &Draft) -> Element<'_, Message> {
                 .on_toggle(|b| Message::Prefs(Edit::Alerts(b))),
         );
     column![
-        scrollable(form.width(Fill)).height(Fill),
+        scrollable(form.width(Fill).padding(iced::Padding::default().right(16))).height(Fill),
         text(&d.status).size(14),
         row![
             button("Back")
@@ -321,4 +395,29 @@ pub fn view(d: &Draft) -> Element<'_, Message> {
     .height(420)
     .spacing(9)
     .into()
+}
+
+#[test]
+fn preset_restricts_an_existing_draft_and_clears_pending_secrets() {
+    let config = Config::parse("[ai]\ncommands_enabled=true\noffline=true").unwrap();
+    let mut bar = Bar::new(&config.general);
+    bar.settings = Some(Draft::new(config, false));
+    update(&mut bar, Edit::Open);
+    update(&mut bar, Edit::Key(Secret("old-key".into())));
+    update(&mut bar, Edit::OpenRouter);
+    update(&mut bar, Edit::Commands(true));
+    update(&mut bar, Edit::WebOnly(false));
+    let draft = bar.settings.as_ref().unwrap();
+    let ai = &draft.config.ai;
+    assert!(ai.openrouter_free() && ai.web_only && !ai.commands_enabled);
+    assert!(ai.offline);
+    assert_eq!(ai.privacy_mode, Privacy::AskEachTime);
+    assert_eq!(draft.config.web.providers, [WebProvider::Duckduckgo]);
+    assert!(draft.key.0.is_empty());
+    update(&mut bar, Edit::Key(Secret("new-key".into())));
+    update(&mut bar, Edit::Provider(Provider::OpenaiCompatible));
+    let draft = bar.settings.as_ref().unwrap();
+    assert!(draft.key.0.is_empty());
+    assert!(draft.config.ai.web_only);
+    assert!(!draft.config.ai.openrouter_free());
 }

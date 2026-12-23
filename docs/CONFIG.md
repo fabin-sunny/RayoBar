@@ -6,6 +6,12 @@ Copy only the settings you want to change from [default.toml](../config/default.
 Tables merge recursively. Lists replace defaults. Check edits with `rayobar config check`.
 Unknown keys and invalid choices produce a nonzero exit. Do not put secrets in TOML.
 
+## Appearance
+
+The existing `dark` theme is now **Horizon**, the default for new installations.
+A saved `general.theme = "system"` still follows the desktop. Choose **Horizon**
+in Preferences for a consistent dark glass bar, or **Light** for light glass.
+
 ## Local search
 
 `search.roots` accepts absolute paths and paths starting with a standalone
@@ -25,17 +31,50 @@ invalid policy stops startup. Even allow entries require explicit approval.
 
 ## Web answers
 
+1. Create a dedicated [OpenRouter key](https://openrouter.ai/settings/keys).
+2. Press **Ctrl+,** and choose **OpenRouter Free**. Paste the key in the
+   masked field and click **Save preferences**. This picks DuckDuckGo when
+   the search provider list is empty. It keeps any existing list and
+   respects Offline mode. Turn Offline off to make requests.
+3. Enter `? why do rainbows form` and press Enter. The first **Send once**
+   authorizes a search unless results are cached. A second preview shows
+   the model request. Review the question, titles and snippets before sending.
+   The key is used for authentication and stays out of the preview.
+4. Check the numbered sources under the overview. If synthesis fails,
+   the retrieved links remain available. An invalid response may trigger
+   one more preview for a retry. Press Escape to cancel.
+
+![OpenRouter Free selected in RayoBar Preferences](screenshots/openrouter.png)
+
+The preset uses [OpenRouter's free router](https://openrouter.ai/docs/guides/routing/routers/free-router)
+at `https://openrouter.ai/api/v1` with model `openrouter/free`. It requests
+structured output and [provider filtering](https://openrouter.ai/docs/guides/routing/provider-selection)
+with `require_parameters = true` and `data_collection = "deny"`. Availability
+varies. Review [OpenRouter's privacy terms](https://openrouter.ai/docs/guides/privacy/data-collection)
+before sending sensitive information. A free model may be rate limited.
+
+The preset enforces `ai.web_only = true`. For another compatible server,
+choose **Web overviews only** before entering its key. This blocks
+`/explain`, command proposals and process termination. Leave
+`ai.commands_enabled = false`. Web-only keys are stored separately in the
+OS keyring under service `RayoBar` and account `web-only:<base URL>` without
+a trailing slash. This mode ignores `RAYOBAR_API_KEY`.
+
+### Other search providers
+
 Set ai.privacy_mode to "ask_each_time" and web.providers to an ordered list,
 for example `["searxng", "brave", "tavily", "duckduckgo"]`. SearXNG needs
 JSON enabled in its settings.yml and web.searxng_url pointing at the instance.
 Brave and Tavily use RAYOBAR_BRAVE_KEY and RAYOBAR_TAVILY_KEY. DuckDuckGo HTML
 is best effort. Enter `? rust ownership` and press Enter. Each attempt shows
-the destination and redacted query. A configured model receives snippets
-only. Clicking a source opens it in the default browser outside RayoBar.
+the destination and redacted query. A configured model receives the question,
+numbered titles and snippets. Clicking a source opens it in the default
+browser outside RayoBar.
 
 ## Explain a symptom
 
-With a model configured, type `/explain why is the fan loud?` and press Enter.
+With a model configured and web-only mode off, type
+`/explain why is the fan loud?` and press Enter.
 Allow up to six local observations. With cloud inference, each new payload
 needs review. AI commands can stay disabled for diagnosis. The Processes
 panel also offers **End…** to prepare a separate termination review. Enable
@@ -50,9 +89,10 @@ including comments. Windows uses a per-user Run entry and Linux uses
 `autostart/rayobar.desktop`. Use the checkbox to remove the login entry.
 
 The first-run Ollama probe checks only the default loopback endpoint.
-Choose OpenAI compatible and enter a model. The key field stores a replacement
-in the OS account named after the base URL under service RayoBar. A blank
-field keeps the key. RAYOBAR_API_KEY is a fallback for the configured server.
+Choose OpenAI compatible and enter a model. With web-only mode off, the key
+field stores a replacement in the OS account named after the base URL under
+service RayoBar. A blank field keeps the key. RAYOBAR_API_KEY is a fallback
+for the configured server in this mode.
 Store web keys under accounts brave and tavily or use their environment
 variables. Use the system key manager to remove saved credentials.
 

@@ -289,7 +289,14 @@ pub fn view(f: &Flow) -> Element<'_, Message> {
         }
     }
     if let Some(p) = &f.page {
-        body = body.push(text(&p.answer).size(17));
+        if p.has_overview {
+            body = body
+                .push(text("AI overview").size(19))
+                .push(text(&p.answer).size(16))
+                .push(text("Sources").size(14).style(crate::glass::secondary));
+        } else {
+            body = body.push(text(&p.answer).size(17));
+        }
         for (i, s) in p.sources.iter().enumerate() {
             body = body
                 .push(
@@ -306,11 +313,6 @@ pub fn view(f: &Flow) -> Element<'_, Message> {
             body = body.push(text(q));
         }
         if let (Ok(s), Ok(cmd), Ok(risk)) = (r.step(), r.command(), r.risk()) {
-            let color = match risk {
-                Risk::ReadOnly => 0x40ad89,
-                Risk::Modifies => 0xd89324,
-                _ => 0xe96056,
-            };
             body = body
                 .push(
                     text(format!(
@@ -320,11 +322,13 @@ pub fn view(f: &Flow) -> Element<'_, Message> {
                         r.plan.steps.len(),
                         if r.preview { "·   DRY RUN" } else { "" }
                     ))
-                    .color(iced::Color::from_rgb8(
-                        (color >> 16) as u8,
-                        (color >> 8) as u8,
-                        color as u8,
-                    )),
+                    .style(move |t: &iced::Theme| text::Style {
+                        color: Some(match risk {
+                            Risk::ReadOnly => t.palette().success,
+                            Risk::Modifies => t.palette().warning,
+                            _ => t.palette().danger,
+                        }),
+                    }),
                 )
                 .push(text(format!("In {}", r.cwd.display())).size(14))
                 .push(text(cmd).font(Font::MONOSPACE).size(18))

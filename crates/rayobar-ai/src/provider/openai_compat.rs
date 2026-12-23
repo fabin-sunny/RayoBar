@@ -34,6 +34,15 @@ impl Provider for Chat<'_> {
             "{}/chat/completions",
             self.ai.base_url.trim_end_matches('/')
         ))?;
+        if self.ai.openrouter_free() {
+            if self.key.is_none() {
+                return Err(Error::ApiKey);
+            }
+            payload["provider"] = serde_json::json!({
+                "require_parameters": true,
+                "data_collection": "deny"
+            });
+        }
         if cloud {
             let input = &mut payload["messages"][1]["content"];
             let mut fields: Value = serde_json::from_str(input.as_str().ok_or(Error::Schema)?)
@@ -55,7 +64,13 @@ impl Provider for Chat<'_> {
         if let Some(key) = self.key {
             req = req.bearer_auth(key);
         }
-        let data = privacy::read(req.send().await.map_err(|_| Error::Unavailable)?).await?;
+        let response = req.send().await.map_err(|_| Error::Unavailable)?;
+        match response.status().as_u16() {
+            401 => return Err(Error::ApiKey),
+            429 => return Err(Error::RateLimit),
+            _ => {}
+        }
+        let data = privacy::read(response).await?;
         let json: Value = serde_json::from_slice(&data).map_err(|_| Error::Unavailable)?;
         json["choices"][0]["message"]["content"]
             .as_str()

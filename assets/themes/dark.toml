@@ -1,3 +1,7 @@
-background = 0x181818
-text = 0xf6f6f6
-primary = 0xe8e8e8
+# Horizon, sampled from Fedora Terminal
+background = 0x1c1e26
+text = 0xfdf0ed
+primary = 0x26bbd9
+success = 0x29d398
+warning = 0xfab795
+danger = 0xe95678

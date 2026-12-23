@@ -166,6 +166,10 @@ impl Worker {
         prompt: String,
         network: &Network,
     ) -> anyhow::Result<Event> {
+        // No key lookup, local observations or planner context outside a web request.
+        if self.ai.web_only && mode != Mode::Web {
+            anyhow::bail!("Web overviews only. Type ? followed by a question to search.");
+        }
         let ai = self.ai.clone();
         let providers = if mode == Mode::Web {
             self.web.providers.clone()
@@ -300,4 +304,32 @@ async fn extension(
     })
     .await??;
     Ok(Event::ToolOutput(result?))
+}
+
+#[tokio::test]
+async fn web_only_rejects_local_modes_before_a_request() {
+    let c = Config::parse("[ai]\nweb_only=true\noffline=true").unwrap();
+    let root = std::env::temp_dir().join(format!("rayobar-unused-{}", std::process::id()));
+    let paths = Paths {
+        home: root.clone(),
+        data: root.clone(),
+        config: root.join("config.toml"),
+        cache: root,
+    };
+    let monitor = rayobar_metrics::Monitor::start(c.metrics.clone(), |_| {}, |_, _| {}).unwrap();
+    let (jobs, mut replies) =
+        start(&c, &paths, &tokio::runtime::Handle::current(), monitor).unwrap();
+    for mode in [Mode::Explain, Mode::Command, Mode::Metrics] {
+        let (_hold, cancel) = tokio::sync::oneshot::channel();
+        jobs.send(Job {
+            id: 1,
+            work: Work::Ask(mode, "demo".into()),
+            cancel,
+        })
+        .unwrap();
+        let Some(Message::Review(1, Event::Error(reason))) = replies.recv().await else {
+            panic!("unexpected worker response");
+        };
+        assert!(reason.starts_with("Web overviews only"));
+    }
 }

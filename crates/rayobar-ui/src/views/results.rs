@@ -101,7 +101,15 @@ impl canvas::Program<Message> for Icon {
         _: iced::mouse::Cursor,
     ) -> Vec<canvas::Geometry> {
         let mut f = canvas::Frame::new(renderer, bounds.size());
-        let color = theme.palette().text.scale_alpha(0.76);
+        let color = if glass::dark(theme) {
+            match self.0 {
+                Kind::App => crate::theme::MAGENTA,
+                Kind::Folder => theme.palette().warning,
+                _ => theme.palette().primary,
+            }
+        } else {
+            theme.palette().text.scale_alpha(0.76)
+        };
         let stroke = canvas::Stroke::default().with_color(color).with_width(1.5);
         match self.0 {
             Kind::App => {

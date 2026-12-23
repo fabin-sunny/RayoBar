@@ -1,4 +1,4 @@
-//! Neutral glass keeps desktop colors visible through the bar. The panel is
+//! Tinted glass keeps desktop colors visible through the bar. The panel is
 //! denser behind results and commands so a busy wallpaper never dominates text.
 use crate::Message;
 use iced::{
@@ -40,7 +40,7 @@ pub fn selection(t: &Theme, status: button::Status) -> button::Style {
     };
     button::Style {
         text_color: ink,
-        background: Some(ink.scale_alpha(opacity).into()),
+        background: Some(t.palette().primary.scale_alpha(opacity).into()),
         border: iced::border::rounded(9),
         ..button::text(t, status)
     }
@@ -67,20 +67,31 @@ impl canvas::Program<Message> for Surface {
             Path::rounded_rectangle(Point::new(1., 1.), Size::new(w - 2., h - 2.), 15.into());
         let single = h <= crate::app::INPUT_HEIGHT;
         let tint = t.palette().background;
-        let opacity = if single { 0.76 } else { 0.9 };
+        let opacity = if single { 0.86 } else { 0.94 };
         frame.fill(&shape, tint.scale_alpha(opacity));
         // Short vertical reflections preserve a straight, quiet glass edge.
         let white = Color::WHITE;
         let sheen = Linear::new(Point::ORIGIN, Point::new(0., h.min(82.)))
-            .add_stop(0., white.scale_alpha(if dark(t) { 0.10 } else { 0.42 }))
+            .add_stop(0., white.scale_alpha(if dark(t) { 0.055 } else { 0.42 }))
             .add_stop(0.12, white.scale_alpha(0.035))
             .add_stop(1., white.scale_alpha(0.));
         frame.fill(&shape, Gradient::Linear(sheen));
-        let edge = if dark(t) { white } else { Color::BLACK };
+        let edge = if dark(t) {
+            crate::theme::TEAL
+        } else {
+            Color::BLACK
+        };
         let rim = Linear::new(Point::ORIGIN, Point::new(0., h))
-            .add_stop(0., white.scale_alpha(0.64))
-            .add_stop(0.24, edge.scale_alpha(0.22))
-            .add_stop(1., edge.scale_alpha(0.15));
+            .add_stop(
+                0.,
+                if dark(t) {
+                    crate::theme::CYAN.scale_alpha(0.8)
+                } else {
+                    white.scale_alpha(0.64)
+                },
+            )
+            .add_stop(0.24, edge.scale_alpha(if dark(t) { 0.9 } else { 0.22 }))
+            .add_stop(1., edge.scale_alpha(if dark(t) { 0.58 } else { 0.15 }));
         frame.stroke(
             &shape,
             Stroke {

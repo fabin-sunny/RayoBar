@@ -26,7 +26,11 @@ impl canvas::Program<Message> for SearchIcon {
     ) -> Vec<canvas::Geometry> {
         let mut frame = canvas::Frame::new(renderer, b.size());
         let stroke = canvas::Stroke::default()
-            .with_color(t.palette().text.scale_alpha(0.78))
+            .with_color(if glass::dark(t) {
+                crate::theme::CYAN
+            } else {
+                t.palette().text.scale_alpha(0.78)
+            })
             .with_width(1.7)
             .with_line_cap(canvas::LineCap::Round);
         frame.stroke(&canvas::Path::circle(Point::new(8.5, 8.5), 6.5), stroke);
@@ -49,7 +53,7 @@ pub fn view(bar: &Bar) -> Element<'_, Message> {
             border: Border::default(),
             placeholder: theme.palette().text.scale_alpha(0.72),
             value: theme.palette().text,
-            selection: theme.palette().text.scale_alpha(0.2),
+            selection: theme.palette().primary.scale_alpha(0.32),
             ..text_input::default(theme, status)
         });
     let line = row![canvas(SearchIcon).width(21).height(21), field]

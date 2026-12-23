@@ -89,3 +89,10 @@
 - Resolve system light and dark preferences into neutral palettes. Preserve explicit color and text for command risk.
 - Center the actual window on the active monitor. A layer surface with no anchors is centered by the compositor. On GNOME use a local XWayland popup when available and keep the portal shortcut. A native toplevel cannot require exact coordinates. Document the isolation tradeoff and opt-out.
 - Coalesce focus loss for 90 ms. A focus event or a later show invalidates a pending blur event. Escape cancels immediately.
+
+## Web overviews
+
+- The OpenRouter Free preset uses the existing chat-completions client and requires web-only mode. Merely disabling command plans still leaves the system explanation loop available.
+- Scope summary credentials by both purpose and endpoint. Keep generic environment credentials out of this mode.
+- Keep search and inference separate. Search providers only receive their own credentials. The model receives the question and numbered titles and snippets. The UI keeps the search provider's original URLs.
+- Ask OpenRouter to match the response schema and exclude providers that collect data. Keep the source list when no compatible free endpoint is available.

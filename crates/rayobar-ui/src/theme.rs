@@ -1,5 +1,4 @@
-//! System appearance chooses a neutral palette instead of inheriting the
-//! default widget accent. Keep color for command safety warnings.
+//! Dark uses the Horizon terminal palette. System follows the desktop.
 use iced::{Color, Theme};
 use rayobar_core::config::Theme as Choice;
 pub fn selected(choice: Choice, mode: iced::theme::Mode) -> Option<Theme> {
@@ -28,24 +27,35 @@ pub fn selected(choice: Choice, mode: iced::theme::Mode) -> Option<Theme> {
     p.background = color("background")?;
     p.primary = color("primary")?;
     p.text = color("text")?;
-    Some(Theme::custom("RayoBar", p))
+    if !light {
+        p.success = color("success")?;
+        p.warning = color("warning")?;
+        p.danger = color("danger")?;
+    }
+    Some(Theme::custom(if light { "Light" } else { "Horizon" }, p))
 }
 
+pub const CYAN: Color = Color::from_rgb8(0x59, 0xe3, 0xe3);
+pub const MAGENTA: Color = Color::from_rgb8(0xee, 0x64, 0xae);
+pub const TEAL: Color = Color::from_rgb8(0x21, 0x90, 0xa4);
+
 #[test]
-fn all_appearances_use_monochrome_controls() {
+fn horizon_is_default_and_system_follows_desktop() {
     use iced::theme::Mode;
-    for choice in [Choice::Dark, Choice::Light, Choice::System] {
-        for mode in [Mode::Dark, Mode::Light] {
-            let theme = selected(choice, mode).unwrap();
-            let p = theme.palette();
-            for color in [p.primary, p.text, p.background] {
-                assert_eq!(color.r, color.g);
-                assert_eq!(color.g, color.b);
-            }
-            assert_eq!(
-                theme.extended_palette().is_dark,
-                choice == Choice::Dark || choice == Choice::System && mode == Mode::Dark
-            );
-        }
-    }
+    let default = rayobar_core::config::Config::parse("")
+        .unwrap()
+        .general
+        .theme;
+    let horizon = selected(default, Mode::Light).unwrap().palette();
+    assert_eq!(horizon.background, Color::from_rgb8(28, 30, 38));
+    assert_eq!(horizon.text, Color::from_rgb8(253, 240, 237));
+    assert_eq!(horizon.primary, Color::from_rgb8(38, 187, 217));
+    assert_eq!(
+        selected(Choice::System, Mode::Dark).unwrap().palette(),
+        horizon
+    );
+    assert_eq!(
+        selected(Choice::System, Mode::Light).unwrap().palette(),
+        selected(Choice::Light, Mode::Dark).unwrap().palette()
+    );
 }

@@ -3,8 +3,8 @@
 hotkey = "auto"
 # Start a hidden resident process on sign-in.
 start_on_login = false
-# Follow the OS, or choose "dark" or "light".
-theme = "system"
+# "dark" uses Horizon. Choose "system" to follow the OS, or "light".
+theme = "dark"
 # Dismiss the bar when another window takes focus.
 hide_on_blur = true
 # "auto", "cpu" (tiny-skia), or "gpu" (wgpu build).
@@ -43,6 +43,8 @@ privacy_mode = "local_only"
 max_proposals_per_minute = 5
 # Disable command proposals independently of other AI features.
 commands_enabled = false
+# Restrict AI to summaries of explicitly submitted web searches.
+web_only = false
 # Block even local network requests.
 offline = false
 

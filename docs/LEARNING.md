@@ -113,3 +113,11 @@
 3. An iced subscription passes desktop appearance changes through the normal update loop.
 4. A delayed message carries a generation number so refocusing cancels stale dismissals.
 5. Resizing and activation are separate so rearranging results never steals focus.
+
+## Horizon and web overviews
+
+1. The dark palette supplies shared colors for the glass surface, selection, charts and risk indicators.
+2. A settings draft holds a masked key outside the serializable configuration.
+3. The worker checks the request mode before reading credentials or consulting a local tool.
+4. The web crate builds a short list of numbered titles and snippets. Source URLs stay in the results view.
+5. A test drops the approval sender after inspecting the outbound JSON. This exercises the request boundary without a network connection.
