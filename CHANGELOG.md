@@ -1,19 +1,33 @@
-# Unreleased
+# RayoBar release notes
 
-- Added Groq for web-only AI overviews with a separate system keyring entry.
+## v0.1.0
 
-- P0 adds the workspace, offline diagnostics, typed configuration and CI checks.
-- P1 adds the resident bar, native hotkeys, optional Wayland overlay and IPC controls.
-- P2 adds application discovery, watched filename indexing, fuzzy results and desktop actions.
-- P3 adds live metrics, process sorting, sensor adapters and 60-sample history.
-- P4 adds local risk classification, explicit approvals, provider previews and an audited command runner.
-- P5 adds web provider failover, cached results and validated source numbers.
-- P6 adds read-only system tools and reviewed process termination.
-- P7 adds onboarding, settings, credential storage, themes and alerts.
-- P8 adds idle trimming, X11 wakeup improvements and optional content and NTFS indexing.
-- P9 adds permissioned MCP calls, packaging scripts and a tag release workflow.
-- Add a folded glass R logo, translucent surfaces, reflective edges, themed result rows, shortcut hints and color-coded system charts.
-- Center a compact glass search field on shortcut launch. Keep setup in Settings and preserve warning colors in command review.
-- Refresh the dark theme with Horizon colors and make it the default.
-- Add OpenRouter Free and web-only AI summaries with separate keyring entries, reviewed requests and numbered sources.
-- Split settings into General, AI provider and Web & privacy. Add compact source previews, a sources-only option and free model fallbacks.
+The first version of RayoBar opens as a small, centered search field. The results panel appears as you type. Local search and monitoring work without an account or API key.
+
+### Desktop and search
+
+- Open a fresh search with **Ctrl+Space** on Linux or **Alt+Space** on Windows. The resident process also accepts `toggle`, `show` and `quit` commands.
+- Search applications, files and folders by partial name or path. A local index watches configured folders for changes.
+- Open a match, reveal it in a file manager, copy its path or start a terminal.
+- Choose Horizon, Light or the system theme. The app icon uses a cyan text cursor as the stem of the R.
+
+### System monitor
+
+- Open `/sys` for live resource graphs, a 60-sample history and sortable processes.
+- Inspect available sensors and GPU readings, configure threshold alerts and review process termination before acting.
+
+### Web search and optional AI
+
+- Submit a query with `?` and **Enter**. Results include numbered links, titles and snippets. Search providers support ordered failover and a five-minute default cache.
+- Choose Groq with GPT-OSS 20B or OpenRouter Free for web-only summaries. Each service has a separate system keyring entry.
+- Review individual network requests, enable direct submission for web-only answers or choose **Sources only**. Search links remain useful when a model is unavailable.
+- Configure a separate compatible model for system explanations and command proposals. Review each command before execution. MCP extensions require separate configuration and permissions.
+
+### Defaults and limitations
+
+- New installations start in local-only mode. Web providers, AI, command planning, extensions, alerts and start on login are disabled.
+- The standard build searches filenames and paths. Content indexing, local GGUF inference and the Wayland layer-shell backend require optional build features. The Windows NTFS snapshot helper is opt-in.
+- Wayland shortcut support depends on the desktop. Some setups need a custom binding to `rayobar toggle`. Transparency and available hardware readings also depend on the host.
+- Free AI services can rate-limit requests. Numbered citations point to search results and do not establish that an answer is accurate.
+
+See the [installation instructions](README.md#install), [configuration guide](docs/CONFIG.md) and [security model](docs/SECURITY.md).
