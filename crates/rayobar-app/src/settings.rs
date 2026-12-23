@@ -39,6 +39,9 @@ pub fn save(d: Draft, path: &Path, shortcut: &str, login: bool) -> Result<Config
         if secret.is_empty() || secret.contains(char::is_whitespace) {
             return Err("Check the API key for spaces or line breaks".into());
         }
+        if c.ai.groq() && secret.starts_with("sk-or-") {
+            return Err("Use a Groq key, not an OpenRouter key".into());
+        }
         secrets::save(&account(&c.ai), secret)?;
     }
     if login != c.general.start_on_login {

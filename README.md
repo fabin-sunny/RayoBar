@@ -41,8 +41,9 @@ for a pale surface.
 
 ## Web overviews
 
-Press **Ctrl+,** and select **AI provider → OpenRouter Free**. Paste a dedicated
-[OpenRouter API key](https://openrouter.ai/settings/keys) in the masked field
+Press **Ctrl+,** and open **AI provider**. Choose **Groq** with a
+[Groq key](https://console.groq.com/keys) or **OpenRouter Free** with an
+[OpenRouter key](https://openrouter.ai/settings/keys). Paste the matching key
 and click **Save changes**. Type `? why do rainbows form` and press Enter.
 Under **Web & privacy**, choose **Send on Enter** for a direct overview
 above numbered links. This applies to explicit web submissions only.
@@ -55,9 +56,9 @@ Use **Full details** to see the URLs and full snippets.
 [Example overview with sample text](docs/screenshots/overview-example.png)
  · [Web and privacy settings](docs/screenshots/web-privacy.png)
 
-This preset can summarize web results only. It blocks AI system explanations
-and command planning. The search provider receives your query, and OpenRouter
-and the selected providers receive the question and numbered result titles and
+Both presets summarize web results only. They block AI system explanations
+and command planning. The search provider receives your query, and your selected AI
+service receives the question and numbered result titles and
 snippets. Keep private information out of web queries.
 See [web setup and limits](docs/CONFIG.md#web-answers).
 

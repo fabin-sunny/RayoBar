@@ -1,5 +1,7 @@
 # Unreleased
 
+- Added Groq for web-only AI overviews with a separate system keyring entry.
+
 - P0 adds the workspace, offline diagnostics, typed configuration and CI checks.
 - P1 adds the resident bar, native hotkeys, optional Wayland overlay and IPC controls.
 - P2 adds application discovery, watched filename indexing, fuzzy results and desktop actions.

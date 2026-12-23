@@ -31,6 +31,23 @@ invalid policy stops startup. Even allow entries require explicit approval.
 
 ## Web answers
 
+### Groq
+
+Create a [Groq key](https://console.groq.com/keys). For zero retention, enable
+[Zero Data Retention](https://console.groq.com/docs/your-data) in Groq Data Controls.
+Press **Ctrl+,** and select **AI provider → Groq**, paste the key and save.
+Under **Web & privacy**, select **Send on Enter** for direct answers. Switching
+between web presets keeps this choice. Try `? why do rainbows form` and press Enter.
+
+RayoBar sends the question and numbered web titles and snippets to
+`openai/gpt-oss-20b` at `https://api.groq.com/openai/v1`. Each preset has a separate
+system keyring entry. If Groq is unavailable, you still get search links.
+RayoBar never retries through OpenRouter.
+
+![Groq settings](screenshots/groq.png)
+
+### OpenRouter Free
+
 1. Create a dedicated [OpenRouter key](https://openrouter.ai/settings/keys).
 2. Press **Ctrl+,** and choose **AI provider → OpenRouter Free**. Paste the key in the
    masked field and click **Save changes**. This picks DuckDuckGo when

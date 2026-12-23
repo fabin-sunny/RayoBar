@@ -37,13 +37,15 @@ search failover and retries for the same question.
 
 ## Web-only AI
 
-The OpenRouter Free preset enforces `ai.web_only`. Only an explicit web
+The Groq and OpenRouter Free presets enforce `ai.web_only`. Only an explicit web
 submission can reach that model. The worker checks the mode before key
 lookup, tool access or command planning. The summary request contains a
 fixed prompt, schema, routing and model parameters, the submitted question
 and numbered search titles and snippets. The response schema accepts a
 single answer string. The UI renders plain text and uses links from the
 search provider. Citation checks verify numbering. Check the facts against the sources.
+
+Groq uses a direct endpoint and a separate keyring entry. Enable [Zero Data Retention](https://console.groq.com/docs/your-data) in Groq Data Controls to prevent temporary inference content retention.
 
 The OpenRouter request lists free models only. OpenRouter may try multiple
 model providers within a single approved request. RayoBar never switches to

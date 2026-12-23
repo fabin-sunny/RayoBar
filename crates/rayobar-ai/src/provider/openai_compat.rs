@@ -34,10 +34,10 @@ impl Provider for Chat<'_> {
             "{}/chat/completions",
             self.ai.base_url.trim_end_matches('/')
         ))?;
+        if self.ai.overview_preset() && self.key.is_none() {
+            return Err(Error::ApiKey);
+        }
         if self.ai.openrouter_free() {
-            if self.key.is_none() {
-                return Err(Error::ApiKey);
-            }
             // A busy free endpoint can return 429 even when the key still has
             // quota. One reviewed request, free routes only, same data policy.
             payload

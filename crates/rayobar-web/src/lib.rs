@@ -356,3 +356,62 @@ mod restricted {
         assert!(rx.try_recv().is_err());
     }
 }
+
+#[cfg(test)]
+#[tokio::test]
+async fn groq_uses_only_numbered_evidence_and_never_routes_to_openrouter() {
+    use rayobar_ai::provider::openai_compat::Chat;
+    let c=rayobar_core::config::Config::parse("[ai]\nprovider='openai_compatible'\nbase_url='https://api.groq.com/openai/v1'\nmodel='openai/gpt-oss-20b'\nweb_only=false\nprivacy_mode='ask_each_time'\n[web]\nproviders=['duckduckgo']").unwrap();
+    assert!(c.ai.web_only);
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    let net = Network::new(
+        &c.ai,
+        "/home/private".into(),
+        Box::new(move |body, _deny| {
+            tx.send(body).unwrap();
+        }),
+    );
+    let chat = Chat {
+        ai: &c.ai,
+        network: &net,
+        key: Some("dummy-key"),
+    };
+    let mut cache = Cache::default();
+    cache.0.push_back((
+        Instant::now(),
+        "sky".into(),
+        vec![Source {
+            title: "Demo".into(),
+            url: "https://example.org".into(),
+            snippet: "Sample".into(),
+        }],
+    ));
+    cache
+        .answer(
+            &c.web,
+            &net,
+            "sky",
+            &|_| panic!(),
+            Some((&chat, &c.ai.model)),
+        )
+        .await
+        .unwrap();
+    let request = rx.try_recv().unwrap();
+    let (target, raw) = request.split_once('\n').unwrap();
+    assert_eq!(
+        target,
+        "POST https://api.groq.com/openai/v1/chat/completions"
+    );
+    let body: serde_json::Value = serde_json::from_str(raw).unwrap();
+    assert_eq!(body["model"], "openai/gpt-oss-20b");
+    for field in ["tools", "models", "provider"] {
+        assert!(body.get(field).is_none());
+    }
+    assert!(!raw.contains("dummy-key"));
+    let content: serde_json::Value =
+        serde_json::from_str(body["messages"][1]["content"].as_str().unwrap()).unwrap();
+    assert_eq!(
+        content,
+        serde_json::json!({"question":"sky","untrusted_data":[{"id":1,"title":"Demo","snippet":"Sample"}]})
+    );
+}

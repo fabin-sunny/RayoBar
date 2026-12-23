@@ -135,6 +135,19 @@ fn merge(base: &mut toml::Table, user: toml::Table) {
 }
 
 impl Ai {
+    pub const GROQ_URL: &str = "https://api.groq.com/openai/v1";
+    pub const GROQ_MODEL: &str = "openai/gpt-oss-20b";
+
+    pub fn groq(&self) -> bool {
+        self.provider == Provider::OpenaiCompatible
+            && self.base_url.trim_end_matches('/') == Self::GROQ_URL
+            && self.model == Self::GROQ_MODEL
+    }
+
+    pub fn overview_preset(&self) -> bool {
+        self.groq() || self.openrouter_free()
+    }
+
     pub const OPENROUTER_URL: &str = "https://openrouter.ai/api/v1";
     pub const FREE_MODEL: &str = "openrouter/free";
 
@@ -174,7 +187,7 @@ impl Config {
             .into();
         }
         let ai = &mut config.ai;
-        if ai.openrouter_free() {
+        if ai.overview_preset() {
             ai.web_only = true;
         }
         let t = &config.metrics.thresholds;

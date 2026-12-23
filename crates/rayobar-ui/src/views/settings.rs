@@ -66,6 +66,7 @@ pub enum Edit {
     Found,
     Provider(Provider),
     OpenRouter,
+    Groq,
     WebOnly(bool),
     Model(String),
     Url(String),
@@ -151,29 +152,42 @@ pub fn update(bar: &mut Bar, event: Edit) -> Effect {
             }
         }
         OpenRouter if c.ai.openrouter_free() => (),
-        OpenRouter => {
+        Groq if c.ai.groq() => (),
+        OpenRouter | Groq => {
+            let groq = matches!(event, Groq);
+            let direct =
+                c.ai.web_only && c.ai.privacy_mode == rayobar_core::config::Privacy::CloudAllowed;
             d.key = Secret::default();
             c.ai.provider = rayobar_core::config::Provider::OpenaiCompatible;
-            c.ai.base_url = Ai::OPENROUTER_URL.into();
-            c.ai.model = Ai::FREE_MODEL.into();
+            c.ai.base_url = if groq {
+                Ai::GROQ_URL
+            } else {
+                Ai::OPENROUTER_URL
+            }
+            .into();
+            c.ai.model = if groq { Ai::GROQ_MODEL } else { Ai::FREE_MODEL }.into();
             c.ai.web_only = true;
             c.ai.commands_enabled = false;
-            c.ai.privacy_mode = rayobar_core::config::Privacy::AskEachTime;
+            if !direct {
+                c.ai.privacy_mode = rayobar_core::config::Privacy::AskEachTime;
+            }
             if c.web.providers.is_empty() {
                 c.web.providers.push(WebProvider::Duckduckgo);
             }
             d.status = if c.ai.offline {
                 "Offline is on. Turn it off below to use web search."
+            } else if groq {
+                "Enter your Groq key and save. Your OpenRouter key stays separate."
             } else {
                 "Enter your OpenRouter key, then save. Use ? to search."
             }
             .into();
         }
         Provider(v) => {
-            if c.ai.provider != v || c.ai.openrouter_free() {
+            if c.ai.provider != v || c.ai.overview_preset() {
                 d.key = Secret::default();
                 d.status.clear();
-                if c.ai.openrouter_free() {
+                if c.ai.overview_preset() {
                     c.ai.base_url = "http://localhost:11434/v1".into();
                     c.ai.model.clear();
                 }
@@ -211,7 +225,7 @@ pub fn update(bar: &mut Bar, event: Edit) -> Effect {
     // A custom URL/model can also match the preset. Keep the visible controls
     // in sync with the enforced scope even before Save.
     let ai = &mut d.config.ai;
-    ai.web_only |= ai.openrouter_free();
+    ai.web_only |= ai.overview_preset();
     if ai.web_only {
         ai.commands_enabled = false;
     }
@@ -298,7 +312,7 @@ fn general(d: &Draft) -> Element<'_, Message> {
 
 fn ai(d: &Draft) -> Element<'_, Message> {
     let a = &d.config.ai;
-    let router = a.openrouter_free();
+    let preset = a.overview_preset();
     let mut form = column![
         label("AI provider"),
         row![
@@ -307,10 +321,11 @@ fn ai(d: &Draft) -> Element<'_, Message> {
                 a.provider == Provider::None,
                 Edit::Provider(Provider::None)
             ),
-            pick("OpenRouter Free", router, Edit::OpenRouter),
+            pick("Groq", a.groq(), Edit::Groq),
+            pick("OpenRouter Free", a.openrouter_free(), Edit::OpenRouter),
             pick(
                 "OpenAI compatible",
-                a.provider == Provider::OpenaiCompatible && !router,
+                a.provider == Provider::OpenaiCompatible && !preset,
                 Edit::Provider(Provider::OpenaiCompatible)
             ),
             pick(
@@ -330,7 +345,7 @@ fn ai(d: &Draft) -> Element<'_, Message> {
         }));
     } else {
         if a.provider == Provider::OpenaiCompatible {
-            if !router {
+            if !preset {
                 form = form.push(
                     column![
                         label("Server URL"),
@@ -351,19 +366,26 @@ fn ai(d: &Draft) -> Element<'_, Message> {
                 .spacing(6),
             );
         }
-        if router {
+        if preset {
             let blocked = a.offline
                 || a.privacy_mode == Privacy::LocalOnly
                 || d.config.web.providers.is_empty();
             let scope = column![
                 label("Web overviews only").style(glass::accent),
-                text("OpenRouter receives your question and numbered titles and snippets.")
-                    .size(13),
+                text(if a.groq() {
+                    "Groq · GPT-OSS 20B receives your question and numbered search snippets."
+                } else {
+                    "OpenRouter receives your question and numbered titles and snippets."
+                })
+                .size(13),
                 help("No local files, settings, system readings or commands.")
             ]
             .spacing(6);
             let tip = if blocked {
                 text("Web access is off. Check Web & privacy before searching.").style(glass::note)
+            } else if a.groq() {
+                text("For zero retention, enable Zero Data Retention in Groq Data Controls.")
+                    .style(glass::secondary)
             } else {
                 text("Type ? followed by your question, then press Enter.").style(glass::secondary)
             };
@@ -558,4 +580,25 @@ fn preset_restricts_an_existing_draft_and_clears_pending_secrets() {
     assert!(draft.key.0.is_empty());
     assert!(draft.config.ai.web_only);
     assert!(!draft.config.ai.openrouter_free());
+}
+
+#[test]
+fn switching_to_groq_keeps_direct_web_but_never_carries_a_key() {
+    let config = Config::parse("[ai]\nweb_only=true\nprivacy_mode='cloud_allowed'").unwrap();
+    let mut bar = Bar::new(&config.general);
+    bar.settings = Some(Draft::new(config, false));
+    for edit in [
+        Edit::Open,
+        Edit::OpenRouter,
+        Edit::Key(Secret("old".into())),
+        Edit::Groq,
+        Edit::WebOnly(false),
+        Edit::Commands(true),
+    ] {
+        update(&mut bar, edit);
+    }
+    let d = bar.settings.as_ref().unwrap();
+    assert!(d.key.0.is_empty());
+    assert!(d.config.ai.groq() && d.config.ai.web_only && !d.config.ai.commands_enabled);
+    assert_eq!(d.config.ai.privacy_mode, Privacy::CloudAllowed);
 }
