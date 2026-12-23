@@ -44,7 +44,9 @@ for a pale surface.
 Press **Ctrl+,** and select **AI provider → OpenRouter Free**. Paste a dedicated
 [OpenRouter API key](https://openrouter.ai/settings/keys) in the masked field
 and click **Save changes**. Type `? why do rainbows form` and press Enter.
-Review the search request and then the separate summary request.
+Under **Web & privacy**, choose **Send on Enter** for a direct overview
+above numbered links. This applies to explicit web submissions only.
+With **Ask each time**, review the search request and then the summary request.
 Choose **Full request** to inspect the exact body. Each **Send once** permits
 one request. **Sources only** skips AI and shows the web results. Escape cancels.
 Use **Full details** to see the URLs and full snippets.
@@ -63,8 +65,8 @@ See [web setup and limits](docs/CONFIG.md#web-answers).
 
 RayoBar starts with local-only privacy, no web providers, no extensions and
 command planning disabled. Configure a local OpenAI-compatible server or
-choose a remote provider in Settings. Cloud requests require reviewing the
-outgoing payload. Secrets belong in the system key store or environment.
+choose a remote provider in Settings. Cloud requests require review unless you enable
+**Send on Enter** for web-only AI. Secrets belong in the system key store or environment.
 
 A plan requires a **Run** click for each step. Destructive steps also require
 typing **RUN**. Privileged proposals cannot run inside the bar. The classifier

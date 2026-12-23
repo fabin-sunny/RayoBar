@@ -426,12 +426,15 @@ fn web(d: &Draft) -> Element<'_, Message> {
             .align_y(iced::Center),
         );
     }
+    let direct = a.web_only && a.privacy_mode == Privacy::CloudAllowed;
     let explanation = if a.offline {
         "Offline blocks all provider requests, including local servers."
     } else if a.privacy_mode == Privacy::LocalOnly {
         "Local only blocks internet search and cloud AI."
     } else if providers.is_empty() {
         "Choose a search provider below to enable web results."
+    } else if direct {
+        "Enter sends your ? search and requests an AI overview without extra prompts."
     } else {
         "Review each search and AI request separately before sending."
     };
@@ -450,7 +453,11 @@ fn web(d: &Draft) -> Element<'_, Message> {
                     Edit::Privacy(Privacy::AskEachTime)
                 ),
                 pick(
-                    "Cloud allowed",
+                    if a.web_only {
+                        "Send on Enter"
+                    } else {
+                        "Cloud allowed"
+                    },
                     a.privacy_mode == Privacy::CloudAllowed,
                     Edit::Privacy(Privacy::CloudAllowed)
                 ),
@@ -462,7 +469,11 @@ fn web(d: &Draft) -> Element<'_, Message> {
         check("Offline mode", a.offline, Edit::Offline),
         column![
             label("Search providers"),
-            help("Select in order of preference. Each fallback asks for permission.")
+            help(if direct {
+                "Search tries selected providers in order until one returns results."
+            } else {
+                "Select in order of preference. Each fallback asks for permission."
+            })
         ]
         .spacing(4),
         list,

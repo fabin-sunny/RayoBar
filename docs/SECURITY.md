@@ -31,7 +31,9 @@ protect the data directory. A local writer can rewrite a hash chain.
 
 HTTP uses explicit endpoints. Local mode accepts only loopback addresses and
 literal localhost. A local server can itself forward requests, so use a trusted
-one. Cloud requests require HTTPS and a preview. Cancel to discard a request.
+one. Cloud requests require HTTPS. Previews are required except for explicit
+web-only submissions with **Send on Enter** enabled. This setting includes
+search failover and retries for the same question.
 
 ## Web-only AI
 

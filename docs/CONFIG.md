@@ -36,8 +36,9 @@ invalid policy stops startup. Even allow entries require explicit approval.
    masked field and click **Save changes**. This picks DuckDuckGo when
    the search provider list is empty. It keeps any existing list and
    respects Offline mode. Under **Web & privacy**, turn Offline mode off,
-   select **Ask each time** and check the search provider order.
-3. Enter `? why do rainbows form` and press Enter. The first **Send once**
+   select **Send on Enter** for direct results or **Ask each time** for previews.
+   Check the search provider order.
+3. Enter `? why do rainbows form` and press Enter. With previews, the first **Send once**
    authorizes a search unless results are cached. A second preview shows
    the model request. Review the question, titles and snippets before sending.
    **Full request** displays the exact destination and request body.
@@ -45,10 +46,10 @@ invalid policy stops startup. Even allow entries require explicit approval.
    **Sources only** discards the pending AI request.
 4. Check the numbered sources under the overview. If synthesis fails,
    the retrieved links remain available. An invalid response may trigger
-   one more preview for a retry. Press Escape to cancel. **Full details**
+   one more request, with another preview in **Ask each time** mode. Press Escape to cancel. **Full details**
    expands the snippets and URLs. If the free provider is busy, wait a few
    minutes before choosing **Retry**. A cached search can reuse the results
-   while asking again before sending the model request.
+   while requesting a fresh overview.
 
 ![OpenRouter Free selected in RayoBar Preferences](screenshots/openrouter.png)
 
@@ -104,8 +105,11 @@ for the configured server in this mode.
 Store web keys under accounts brave and tavily or use their environment
 variables. Use the system key manager to remove saved credentials.
 
-Local only blocks metasearch and remote inference. Ask each time and Cloud
-allowed both show the redacted outgoing request and require Send once.
+Local only blocks metasearch and remote inference. Ask each time requires **Send once**.
+With web-only mode enabled, `cloud_allowed` is labeled **Send on Enter**.
+Pressing Enter in web mode authorizes search, selected fallback providers
+and AI synthesis for that submission, including a validation retry. Typing
+alone sends nothing. Other modes still require cloud request review.
 Offline blocks all HTTP providers. The browser, launched applications and
 approved commands have their own network access. A local server may proxy
 requests. Use only trusted servers. Redaction is best effort.

@@ -22,6 +22,15 @@ struct Worker {
     runner: Runner,
     limits: Limits,
 }
+// Only a submitted web job can use the standing permission. The network
+// gate still checks offline mode, redaction, TLS and endpoint policy.
+fn direct_web(ai: &Ai, mode: Mode) -> bool {
+    mode == Mode::Web
+        && ai.web_only
+        && !ai.offline
+        && ai.privacy_mode == rayobar_core::config::Privacy::CloudAllowed
+}
+
 pub fn start(
     config: &Config,
     paths: &Paths,
@@ -119,11 +128,16 @@ pub fn start(
                 }
                 Work::Ask(mode, prompt) => {
                     let ui = reply.clone();
+                    let direct = direct_web(&worker.ai, mode);
                     let net = Network::new(
                         &worker.ai,
                         worker.runner.home.clone(),
                         Box::new(move |s, tx| {
-                            let _ = ui.send(Message::Review(id, Event::Payload(s, tx)));
+                            if direct {
+                                let _ = tx.try_send(());
+                            } else {
+                                let _ = ui.send(Message::Review(id, Event::Payload(s, tx)));
+                            }
                         }),
                     );
                     tokio::select! {biased; _=cancel=>continue, result=worker.ask(mode,prompt,&net)=>result.unwrap_or_else(|e|Event::Error(e.to_string()))}
@@ -331,5 +345,29 @@ async fn web_only_rejects_local_modes_before_a_request() {
             panic!("unexpected worker response");
         };
         assert!(reason.starts_with("Web overviews only"));
+    }
+}
+
+#[test]
+fn direct_submission_is_limited_to_web_only_jobs() {
+    let mut ai = Config::parse("[ai]\nprivacy_mode='cloud_allowed'\nweb_only=true")
+        .unwrap()
+        .ai;
+    assert!(direct_web(&ai, Mode::Web));
+    for mode in [Mode::Search, Mode::Explain, Mode::Command, Mode::Metrics] {
+        assert!(!direct_web(&ai, mode));
+    }
+    ai.offline = true;
+    assert!(!direct_web(&ai, Mode::Web));
+    ai.offline = false;
+    ai.web_only = false;
+    assert!(!direct_web(&ai, Mode::Web));
+    ai.web_only = true;
+    for privacy in [
+        rayobar_core::config::Privacy::LocalOnly,
+        rayobar_core::config::Privacy::AskEachTime,
+    ] {
+        ai.privacy_mode = privacy;
+        assert!(!direct_web(&ai, Mode::Web));
     }
 }

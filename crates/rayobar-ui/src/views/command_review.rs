@@ -122,7 +122,12 @@ impl Flow {
             self.status = "Enter a request".into();
             return;
         }
-        self.status = "Preparing request…".into();
+        self.status = if mode == Mode::Web {
+            "Searching the web…"
+        } else {
+            "Preparing request…"
+        }
+        .into();
         if mode == Mode::Search {
             self.start(Work::Inspect(prompt.to_owned()));
         } else {
